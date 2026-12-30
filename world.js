@@ -1,3 +1,5 @@
+import {heritage} from './heritage.js'
+import {chunks} from './chunks.js'
 import {buildLandmarks} from './landmarks.js'
 import {wayside,bunting,lodge,cascades} from './wayside.js'
 import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
@@ -130,9 +132,7 @@ export function landscape(scene){
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geo.setAttribute('offsetTrail',new T.Float32BufferAttribute(offsets,1))
  geo.computeVertexNormals()
- const land=new T.Mesh(geo,terrainMaterial())
- land.receiveShadow=true
- scene.add(land)
+ chunks(scene,geo,terrainMaterial(),true)
  function plant(x,y,s,h,angle,w,d){
   dummy.position.set(x,y,-s);dummy.rotation.set(0,angle,0)
   dummy.scale.set(h*w,h,h*d);dummy.updateMatrix()
@@ -201,10 +201,20 @@ export function landscape(scene){
  }
  for(const [g,list] of batch){
   const material=g===glass?new T.MeshStandardMaterial({emissive:0xff9835,emissiveIntensity:1.85}):g===slab?paving():g===rock||g===boulder?surface('rock_face_03',.85):g===timber?surface('weathered_planks',.64):new T.MeshStandardMaterial({flatShading:true})
-  const mesh=new T.InstancedMesh(g,material,list.length)
-  list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,g===rock||g===boulder||g===timber?c.clone().lerp(new T.Color(0xffffff),.42):c)})
+  const cells=new Map()
+  for(const item of list){
+   const e=item[0].elements
+   const key=Math.floor(e[12]/128)+64*Math.floor(e[14]/128)
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(item)
+  }
+  for(const instances of cells.values()){
+  const mesh=new T.InstancedMesh(g,material,instances.length)
+  instances.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,g===rock||g===boulder||g===timber?c.clone().lerp(new T.Color(0xffffff),.42):c)})
   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+  }
  }
+ const heritageView=heritage(scene,ground,objects)
  const canopy=forest(scene,trees)
- return {obstacles:objects,updateForest(x,s,resolution){foliage(x,s);canopy(x,s,resolution)}}
+ return {obstacles:objects,updateForest(x,s,resolution){heritageView(x,s);foliage(x,s);canopy(x,s,resolution)}}
 }

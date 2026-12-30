@@ -32,14 +32,14 @@ sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00012;sun.shadow.normalBias=
 $('toast').hidden=false
 $('toast').textContent='Loading trekker?'
 const model=playerModel(scene)
-const mountains=massif(scene)
+massif(scene).catch(error=>console.error(error))
 const {obstacles,updateForest}=landscape(scene)
 const hero=await model.catch(error=>{
  $('toast').textContent='Could not load character_new.glb. Reload to retry.'
  throw error
 })
 $('toast').hidden=true
-await mountains
+
 const placeRide=transport(scene)
 const peaks=lookout(camera)
 const draw=graphics(renderer,scene,camera)
@@ -398,7 +398,7 @@ function render(){
  camera.updateMatrixWorld()
  const target=stops[Math.min(stops.length-1,p.next)],t=target.at
  $('title').textContent=route.name+(ride?' / '+modes[ride].name:'')
- $('objective').textContent=visit?visit.camp.name+' - M to return':p.next===stops.length?'Explore ? T clear/snow ? H fog':target.name+'  ·  '+Math.round(Math.max(Math.abs(t-p.at),scale*Math.hypot(target.x-x,target.s-s)))+' m'
+ $('objective').textContent=visit?visit.camp.name+' - M to return':p.next===stops.length?'Explore - T clear/snow - H fog':target.name+'  ·  '+Math.round(Math.max(Math.abs(t-p.at),scale*Math.hypot(target.x-x,target.s-s)))+' m'
  $('height').textContent=Math.round(route.start+scale*y).toLocaleString('en-US')+' m'
  $('trail').value=clamp(p.at/route.distanceMeters,0,1);hud(p,c,energy,yaw)
  const risk=c.strain>55?'Altitude · Rest at camp':c.cold>55?'Cold · Seek shelter':c.water<25?'Drink water · I':c.food<25?'Eat food · I':''

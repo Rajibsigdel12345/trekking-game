@@ -1,0 +1,5 @@
+﻿Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+https://registry.opendata.aws/copernicus-dem/
+Route, watercourses, buildings, sites and ice outlines © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+Materials from Poly Haven (CC0). Architecture and vegetation are illustrative.

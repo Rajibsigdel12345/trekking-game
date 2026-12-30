@@ -1,3 +1,4 @@
+import mapped from './data/sites.json' with {type:'json'}
 import {landmarks} from './landmarks.js'
 import {point} from './geography.js'
 ﻿import {user,route,stops,trail,camps,coordinates,aim} from './game.js'
@@ -58,7 +59,7 @@ export function atlasMap(p){
  <text x="418" y="17" fill="white">N</text><text x="362" y="348" fill="white">2 km</text>
  <polyline points="${line}" fill="none" stroke="#ffd47e" stroke-width="2.5" stroke-linejoin="round"/>
  ${landmarks.map(([at],i)=>{
-  const t=point(at)
+  const t=i===4?mapped.sites[5375601203]:point(at)
   return '<g transform="translate('+x(t)+' '+y(t)+')"><circle r="8" fill="#fff3cb"/><text text-anchor="middle" y="4" fill="#183934">'+(i+1)+'</text></g>'
  }).join('')}
  ${labels}<circle pointer-events="none" cx="${x(p)}" cy="${y(p)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
@@ -66,5 +67,5 @@ export function atlasMap(p){
  Select a camp name or marker to explore it. Your trek stays paused. Blue marks your position.<br>
  <small>1:8 game scale &middot; Approximate elevations &middot; For play only<br>
  <a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors &middot; ODbL</a>
- &middot; <a style="color:inherit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen terrain &middot; USGS / NOAA</a></small>`
+ &middot; <a style="color:inherit" href="/credits.txt" target="_blank" rel="noopener">Copernicus DEM &middot; Credits</a></small>`
 }

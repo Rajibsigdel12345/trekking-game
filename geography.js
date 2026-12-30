@@ -2,7 +2,13 @@ import data from './data/annapurna.json' with {type:'json'}
 export const scale=8
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,t)=>a+(b-a)*t
-const {track,grid}=data
+const {track}=data
+const fsModule='node:fs/promises'
+const binary=typeof window==='undefined'
+ ?await (await import(/* @vite-ignore */ fsModule)).readFile(new URL('./public/corridor.bin',import.meta.url))
+ :new Uint8Array(await (await fetch('/corridor.bin')).arrayBuffer())
+if(binary.byteLength!==459*571*2)throw Error('Incomplete corridor DEM')
+const grid=new Int16Array(binary.buffer,binary.byteOffset,459*571)
 export const length=track.at(-1)[0]
 
 // Local east/north coordinates in game units. Chainage stays in mapped metres.
@@ -18,9 +24,9 @@ function sample(at){
  return {at,x:mix(a[1],b[1],t)/scale,s:mix(a[2],b[2],t)/scale}
 }
 export function terrain(x,s){
- const u=clamp(40+x/8,0,grid[0].length-1.001),v=clamp(40+s/8,0,grid.length-1.001)
+ const u=clamp(80+x/4,0,457.999),v=clamp(80+s/4,0,569.999)
  const i=Math.floor(u),j=Math.floor(v)
- const row=k=>mix(grid[k][i],grid[k][i+1],u-i)
+ const row=k=>mix(grid[k*459+i],grid[k*459+i+1],u-i)
  return mix(row(j),row(j+1),v-j)
 }
 // Average over a short stretch along the route to suppress DEM stair steps.

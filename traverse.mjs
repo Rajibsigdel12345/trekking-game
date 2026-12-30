@@ -9,6 +9,14 @@ try{
  await page.route('**/main.js*',async r=>{
   const response=await r.fetch()
   await r.fulfill({response,body:await response.text()+`
+  window.metrics=()=>{
+   renderer.info.autoReset=false
+   const start=performance.now()
+   for(let i=0;i<5;i++){renderer.info.reset();render()}
+   renderer.info.autoReset=true
+   renderer.getContext().finish()
+   return {ms:(performance.now()-start)/5,heapMB:performance.memory?.usedJSHeapSize/1e6,...renderer.info.memory,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
+  }
   window.readFog=()=>{render();return [scene.fog.density,air.w]}
   window.roam=()=>{
    const start={...p},xp=user.xp
@@ -31,6 +39,7 @@ try{
    return [p.next,p.at,p.x,p.s,c.health,article.innerText.slice(0,120)]
   }`})
  })
+ page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
  await page.goto('http://localhost:5173')
  await page.waitForFunction(()=>!!window.cross,null,{timeout:60000})
  await page.screenshot({path:'abc-start.jpg'})
@@ -44,6 +53,7 @@ try{
  await page.getByText('Return to trek',{exact:true}).click()
  const result=await page.evaluate(()=>window.cross())
  console.log(result)
+ console.log(await page.evaluate(()=>window.metrics()))
  assert.equal(result[0],7)
  await page.getByText('Explore base camp',{exact:true}).click()
  const [distance,reward,next]=await page.evaluate(()=>window.roam())

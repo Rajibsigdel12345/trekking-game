@@ -1,3 +1,4 @@
+import mapped from './data/sites.json' with {type:'json'}
 import {whitewater} from './materials.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
@@ -85,6 +86,11 @@ export function trailWorks(scene,ground,add,box,timber,rnd){
     add(timber,0x986339,x,y-.1,s,2*w,.2,2*d,-angle)
     for(const side of [-1,1]){
      const X=x+side*cos*w,S=s-side*sin*w
+     if(start===1368){
+      const t=i/count,h=1.19+1.48*(2*t-1)**2
+      box(0x363f43,X,y+h,S,.065,.069,2*d+.15,-angle,0,-Math.atan(5.92*(2*t-1)/(count*step/scale)))
+      if(i%3===0)box(0x667174,X,y+h/2,S,.03,h,.03)
+     }
      if(i%4===0)box(0x49535a,X,y+.48,S,.055,1.13,.055)
      for(const h of [.43,.98])box(0x68777b,X,y+h,S,.055,.055,2*d+.14,-angle)
     }
@@ -127,15 +133,15 @@ export function trailWorks(scene,ground,add,box,timber,rnd){
 // OSM lodge centroids are closer together than full-size game buildings.
 // Thin the cluster and keep the walking corridor clear.
 export function village(ground,box,nearest,objects){
- for(const [x,s] of features.village){
-  if(nearest(x,s).distance<5||objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<8))continue
+ for(const [x,s] of mapped.buildings){
+  if(nearest(x,s).distance>45||nearest(x,s).distance<5||objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<8))continue
   const y=ground(x,s)
-  if(Math.max(...[-3,3].flatMap(u=>[-2,2].map(v=>Math.abs(ground(x+u,s+v)-y))))>2.3)continue
+  if(Math.max(...[-3,3].flatMap(u=>[-2,2].map(v=>Math.abs(ground(x+u,s+v)-y))))>4.2)continue
   objects.push({x,s,r:3.8,house:true})
   box(0xd6c8aa,x,y-1.4,s,6,8,4.6)
   const roof=s%3>1?0x3b8292:0x364f61
   for(const k of [-1,1]){
-   box(roof,x,y+3.12,s+k*1.34,6.8,.16,2.91,0,0,k*.31)
+   box(roof,x,y+3.12,s+k*1.34,6.8,.16,2.91,0,0,-k*.31)
    box(0x32657a,x,y+2.45,s+k*2.32,6,.19,.14)
    for(const a of [-2,0,2]){
     box(0x214556,x+a,y+1.35,s+k*2.33,1.25,1.35,.12)
