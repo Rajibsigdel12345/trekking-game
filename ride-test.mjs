@@ -1,0 +1,47 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+try{
+ const page=await browser.newPage({viewport:{width:900,height:540}})
+ const errors=[]
+ page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+ await page.route('**/main.js*',async r=>{
+  const response=await r.fetch()
+  await r.fulfill({response,body:await response.text()+`
+   window.checkRide=()=>{
+    p.s=253;p.x=path(253);p.next=0;energy=100
+    for(let i=0;i<300&&p.next===0;i++){
+     keys={ArrowUp:true,ShiftLeft:true}
+     yaw=Math.atan2(path(p.s+.6)-p.x,.6)
+     update(.08)
+    }
+    keys={};p.s=12;p.x=path(12);hero.root.rotation.y=0;rideSlope=0;yaw=1.36;pitch=.08;zoom=3.45
+    $('toast').hidden=true;render()
+    return [ride,p.next]
+   }
+   window.frameTest=(s,a,z)=>{p.s=s;p.x=path(s);yaw=a;zoom=z;pitch=.05;$('toast').hidden=true;render()}`})
+ })
+ await page.goto('http://127.0.0.1:5173',{waitUntil:'networkidle',timeout:90000})
+ await page.waitForFunction(()=>document.getElementById('height').textContent,null,{timeout:45000})
+ await page.screenshot({path:'preview.jpg'})
+ for(const [i,name] of ['On foot','Horse','Bicycle','Dirt bike'].entries()){
+  await page.keyboard.press('b')
+  await page.getByRole('button',{name,exact:true}).click()
+  const result=await page.evaluate(()=>window.checkRide())
+  console.log(name,result)
+  assert.deepEqual(result,[i,1])
+  if(i)await page.screenshot({path:'ride-'+i+'.jpg'})
+ }
+ await page.keyboard.press('p')
+ await page.waitForTimeout(800)
+ await page.screenshot({path:'rider-selfie.jpg'})
+ await page.keyboard.press('Escape')
+ await page.keyboard.press('b')
+ await page.getByRole('button',{name:'On foot',exact:true}).click()
+ await page.evaluate(()=>window.frameTest(145,0,4.5))
+ await page.screenshot({path:'forest.jpg'})
+ await page.evaluate(()=>window.frameTest(145,Math.PI,.68))
+ await page.screenshot({path:'portrait.jpg'})
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

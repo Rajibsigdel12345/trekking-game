@@ -1,0 +1,20 @@
+{
+  "id": "cedar-ridge",
+  "name": "Cedar Ridge",
+  "difficulty": "Easy",
+  "durationMinutes": [8,12],
+  "region": "Lower Himalaya",
+  "distanceMeters": 1200,
+  "profile": [
+    [0,1780],[145,1770],[265,1764],[300,1764],[385,1776],
+    [480,1790],[625,1824],[790,1856],[880,1870],[1040,1890],[1200,1930]
+  ],
+  "fork": {"start":480,"end":790,"branches":["Stone steps","Stream path"]},
+  "checkpoints": [
+    {"id":"bridge","name":"Mill Bridge","at":300},
+    {"id":"saddle","name":"Saddle Shelter","at":880}
+  ],
+  "finish":{"id":"terrace","name":"Ridge Tea House","at":1200},
+  "rewards":{"checkpointXP":100,"finishXP":500,"credits":120},
+  "starter":{"food":2,"water":1,"equipment":["Basic pack","Basic shoes","Basic clothing"]}
+}

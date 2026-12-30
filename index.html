@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>TrekQuest | Himalayan Adventure</title>
+<link rel="stylesheet" href="/hud.css">
+<div class="logo"><svg viewBox="0 0 160 38"><path fill="white" d="M0 36 47 10 57 16 80 0 106 21 122 12 160 36 120 20 124 28 99 25 80 8 88 23 77 19 58 34 66 20 50 25 46 17Z"/></svg>Trek<em>Quest</em></div>
+<header><b>◇ &nbsp; Main quest</b><h2 id="title"></h2><span id="objective"></span><progress id="trail"></progress></header>
+<section><canvas width="280" height="280" id="radar"></canvas><strong>N</strong></section>
+<aside><div id="stats"></div><div id="level"></div><progress id="xp"></progress></aside>
+<div class="alt"><span id="status"></span> &nbsp; ▲ <strong id="height"></strong></div>
+<footer><kbd>B</kbd> Ride <kbd>P</kbd> Selfie <kbd>V</kbd> <span id="viewMode">First person</span> <kbd>I</kbd> Inventory <kbd>M</kbd> Map <kbd>F</kbd> Assist <kbd>Shift</kbd> Sprint <kbd>Esc</kbd> Menu</footer>
+<div id="photo" hidden>
+ <div id="photoStatus" role="status"></div>
+ <button id="capture">Take selfie (Space)</button>
+ <button id="exitPhoto">Exit (Esc)</button>
+</div>
+<div id="toast" hidden></div><main hidden><article></article></main>
+<script type="module" src="/main.js"></script></html>
+
