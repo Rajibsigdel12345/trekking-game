@@ -31,7 +31,7 @@ export function ambience(scene){
   }
   if(!audio)return
   const t=audio.currentTime
-  wind.setTargetAtTime(paused?0:.035+air.w*.018+Math.max(0,1-Math.abs(p.s-276)/36)*.22,t,.25)
+  wind.setTargetAtTime(paused?0:.035+air.w*.018,t,.25)
   if(Math.floor(stride/Math.PI)!==beat&&!paused){
    beat=Math.floor(stride/Math.PI)
    steps.setValueAtTime(.21,t);steps.exponentialRampToValueAtTime(.0001,t+.14)

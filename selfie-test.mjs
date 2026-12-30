@@ -9,8 +9,10 @@ try{
  await page.route('**/main.js*',async r=>{
   const response=await r.fetch()
   await r.fulfill({response,body:await response.text()+`
+   const {point}=await import("/geography.js")
+   function relocate(at){Object.assign(p,point(at));walk=motion()}
    window.readHiker=()=>({s:p.s,x:p.x,time:p.time,visible:hero.root.visible})
-   window.forestTest=()=>{p.s=145;p.x=path(145);render()}`})
+   window.forestTest=()=>{relocate(1160);render()}`})
  })
  await page.goto('http://127.0.0.1:5173',{waitUntil:'networkidle',timeout:90000})
  await page.waitForFunction(()=>document.getElementById('height').textContent,null,{timeout:45000})

@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
-import { Reflector } from 'three/addons/objects/Reflector.js'
 
 // Tileable 3D value noise. Hardware trilinear filtering interpolates the lattice.
 function noiseVolume(){
@@ -97,7 +96,7 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function graphics(renderer,scene,camera,riverY){
+export function graphics(renderer,scene,camera){
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.03
   renderer.shadowMap.type=T.PCFShadowMap
@@ -116,17 +115,6 @@ export function graphics(renderer,scene,camera,riverY){
     daylight:{value:1},samplesFog:{value:8}
   }
   const output=screen(uniforms,finalShader)
-  const water=new Reflector(new T.PlaneGeometry(178,19.9),{
-    textureWidth:512,textureHeight:256,multisample:0,clipBias:.001,color:0x438a96
-  })
-  water.rotation.x=-Math.PI/2
-  water.position.set(0,riverY,-276)
-  water.material.uniforms.phase={value:0}
-  water.material.fragmentShader='uniform float phase;\n'+water.material.fragmentShader.replace(
-    'texture2DProj( tDiffuse, vUv )',
-    'texture2D(tDiffuse,vUv.xy/vUv.w+vec2(.002,.004)*sin(gl_FragCoord.y*.57+phase*2.+sin(gl_FragCoord.x*.07)))'
-  )
-  scene.add(water)
   const vp=new T.Matrix4(),size=new T.Vector2()
   let last=0
   const coated=[]
@@ -135,8 +123,6 @@ export function graphics(renderer,scene,camera,riverY){
     for(const material of coated)material.clearcoat=air.w===4||air.w===5?.67:.07
     const scale=renderer.getPixelRatio()
     const high=hdr&&scale>=1
-    water.visible=high&&Math.abs(camera.position.z+276)<85
-    water.material.uniforms.phase.value=time
     if(!high){
       last=0
       renderer.render(scene,camera)

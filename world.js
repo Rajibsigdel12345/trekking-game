@@ -1,46 +1,72 @@
+import {wayside,bunting,lodge,cascades} from './wayside.js'
+import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
-import {surface, groundMesh} from './materials.js'
+import {surface, terrainMaterial,paving} from './materials.js'
 import * as T from 'three'
-import {route,path,altitude,stops,clamp,fork} from './game.js'
-export const ground=(x,s)=>{
- const d=Math.min(Math.abs(x-path(s)),Math.abs(x-path(s,1)))
- const bank=Math.max(0,d-2.4)
- return altitude(s)-1780+bank*(.18+.12*Math.sin(s*.05+x*.13)+.14*Math.cos(x*.25)) - 3*clamp((14-Math.abs(s-276))/5,0,1)
+import {route,point,nearest,clamp,camps,bearing,scale} from './game.js'
+import {terrain} from './geography.js'
+
+// The mesh and IK sample identical triangles. Blend a narrow walking bench
+// into the DEM, retaining the valley sides and ridgelines further away.
+const heights=new Map()
+function trailSign(scene,camp,angle,x,y,s){
+ const canvas=document.createElement('canvas')
+ canvas.width=768;canvas.height=224
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#164441';ctx.fillRect(0,0,768,224)
+ ctx.strokeStyle='#dfd6aa';ctx.lineWidth=5;ctx.strokeRect(9,9,750,206)
+ ctx.textAlign='center';ctx.fillStyle='#f5ce72';ctx.font='bold 26px sans-serif'
+ ctx.fillText('ANNAPURNA   /   NEPAL',384,53)
+ ctx.fillStyle='#fff9df';ctx.font='bold 55px sans-serif'
+ ctx.fillText(camp.name.toUpperCase(),384,127,710)
+ ctx.font='bold 36px sans-serif'
+ ctx.fillText(camp.h.toLocaleString('en-US')+' m',384,184)
+ const map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace
+ const sign=new T.Mesh(new T.PlaneGeometry(2.72,.8),new T.MeshBasicMaterial({map}))
+ sign.rotation.y=-angle
+ sign.position.set(x-.16*Math.sin(angle),y,s+.16*Math.cos(angle))
+ scene.add(sign)
 }
-export const floor=(x,s)=>Math.abs(s-276)<15 ? altitude(s)-1779.85:ground(x,s)
-// Interpolate the same two triangles per grid cell as landscape().
-export function footing(x,s){
- const z=2*Math.floor(s/2),a=2*Math.floor(x/2),u=(x-a)/2,v=(s-z)/2
- const b=ground(a+2,z),c=ground(a,z+2)
- let y=u+v<=1?ground(a,z)*(1-u-v)+b*u+c*v:ground(a+2,z+2)*(u+v-1)+b*(1-v)+c*(1-u)
- if(z<262||z>=290){
-  for(const branch of fork(z)||fork(z+2)?[0,1]:[0]){
-   const edge=Math.abs(x-((1-v)*path(z,branch)+v*path(z+2,branch)))
-   if(edge<=1.77+.15*((1-v)*Math.cos(z)+v*Math.cos(z+2)))
-    y=Math.max(y,(1-v)*altitude(z)+v*altitude(z+2)-1779.9)
+function vertex(x,s){
+ const key=x+4096*s
+ if(!heights.has(key)){
+  const p=nearest(x,s)
+  const blend=T.MathUtils.smoothstep(p.distance,1.8,13)
+  let h=T.MathUtils.lerp(p.h,terrain(x,s),blend)
+  for(const camp of camps){
+   const d=Math.hypot(x-camp.x,s-camp.s)
+   const radius=camp.at===0?2:camp.at>17500?13:8
+   if(d<radius+5)h=T.MathUtils.lerp(camp.h,h,T.MathUtils.smoothstep(d,radius,radius+5))
   }
- }
- const step=2*Math.round(s/2)
- if(step>495&&step<780&&Math.abs(s-step)<=.55&&Math.abs(x-path(step))<=1.725)
-  y=Math.max(y,altitude(step)-1779.795)
- if(s>=259.75&&s<=292.25){
-  for(let t=Math.max(260,Math.round(s*2)/2-1);t<=Math.min(292,s+1.25);t+=.5){
-   const angle=-Math.atan(path(t+.5)-path(t-.5)),dx=x-path(t),dz=t-s
-   if(Math.abs(dx*Math.cos(angle)-dz*Math.sin(angle))<=2&&Math.abs(dx*Math.sin(angle)+dz*Math.cos(angle))<=.26)
-    y=Math.max(y,altitude(t)-1779.795)
+  // Farm benches below Chhomrong and the stream bed under its footbridge.
+  if(s<135&&s>0&&Math.abs(x)<95){
+   const weight=T.MathUtils.smoothstep(p.distance,3,8)*(1-T.MathUtils.smoothstep(s,96,135))
+   h+=weight*(Math.round(h/9)*9-h)*.85
   }
-  if(s>=262&&s<=290)y=Math.max(y,altitude(s)-1779.795)
+  const channel=Math.abs((x-39.6)*.85+(s-132.9)*.53)
+  if(channel<4&&p.distance<9&&p.at>1320&&p.at<1490)
+   h-=22*(1-T.MathUtils.smoothstep(channel,1,4))*(1-T.MathUtils.smoothstep(p.distance,5,9))
+  h=bedAt(x,s,h,p.distance)
+  heights.set(key,{y:(h-route.start)/scale,d:p.distance})
  }
- return y
+ return heights.get(key)
 }
+export function ground(x,s){
+ const i=Math.floor(x),j=Math.floor(s),u=x-i,v=s-j
+ const b=vertex(i+1,j).y,c=vertex(i,j+1).y
+ return u+v<=1?vertex(i,j).y*(1-u-v)+b*u+c*v:vertex(i+1,j+1).y*(u+v-1)+b*(1-v)+c*(1-u)
+}
+export const footing=(x,s)=>footingHeight(x,s,ground)
+export const floor=footing
 export function landscape(scene){
  let seed=567+route.id
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
- const alpine=['snow','ice'].includes(route.zone),dry=route.zone==='dry'
+
  const trees=[],objects=[],batch=new Map(),dummy=new T.Object3D()
  const cube=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),cone=new T.ConeGeometry(1,1,8)
- function add(g,c,x,y,s,w,h,d,a=0,r=0){
-  dummy.position.set(x,y,-s);dummy.scale.set(w,h,d);dummy.rotation.set(0,a,r);dummy.updateMatrix()
+ function add(g,c,x,y,s,w,h,d,a=0,r=0,pitch=0){
+  dummy.position.set(x,y,-s);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,a,r);dummy.updateMatrix()
   if(!batch.has(g))batch.set(g,[])
   batch.get(g).push([dummy.matrix.clone(),new T.Color(c)])
  }
@@ -56,107 +82,127 @@ export function landscape(scene){
  const timber=new T.BoxGeometry()
  const wood=new Set([0x53372a,0x573725,0x54301e,0x633524,0x986339,0x533328])
  const box=(...args)=>add(args[0]===0xf5b869?glass:wood.has(args[0])?timber:cube,...args)
- const land=[],landColors=[],trail=[],trailColors=[]
- function tile(vertices,tints,a,b,c,d,tint){
-  vertices.push(...a,...b,...c,...b,...d,...c)
-  const rgb=new T.Color(tint).toArray()
-  for(let i=0;i<6;i++)tints.push(...rgb)
-  // Preserve the terrain seed used for prop placement.
-  rnd();rnd()
- }
- for(let s=-40;s<(route.distanceMeters+60);s+=2){
-  const point=(x,t)=>[x,ground(x,t),-t]
-  for(let x=-88;x<88;x+=2){
-   tile(land,landColors,point(x,s),point(x+2,s),point(x,s+2),point(x+2,s+2),Math.abs(s-276)<13?0xadaca6:alpine?0xffffff:dry?0xffe8bf:Math.sin(x*.18+s*.1)+rnd()>.8?0xe1f6b5:0xc9e398)
-  }
-  for(const b of fork(s)||fork(s+2)?[0,1]:[0]){
-   const edge=(t,k)=>[path(t,b)+k*(1.77+.15*Math.cos(t)),altitude(t)-1779.90,-t]
-   if(s<262||s>=290)tile(trail,trailColors,edge(s,-1),edge(s,1),edge(s+2,-1),edge(s+2,1),alpine?0xa3bdcc:0xffecd3)
-   if(s>495&&s<780&&!b)box(0x94897a,path(s),altitude(s)-1779.92,s,3.45,.25,1.1)
-   if(Math.abs(s-276)>18){
-    const x=path(s,b)+(rnd()>.5?1:-1)*(1.5+rnd()*.85)
-    add(rock,0x948575,x,ground(x,s)+.09,s,.09+rnd()*.32,.11,.23)
+ const xyz=[],offsets=[],indices=[]
+ function triangle(a,b,c){
+  for(const p of [a,b,c]){
+   if(p.index===undefined){
+    p.index=offsets.length
+    xyz.push(p.x,p.y,-p.s)
+    offsets.push(Math.min(8,p.d))
    }
+   indices.push(p.index)
   }
  }
- scene.add(groundMesh(land,landColors,alpine?'snow_02':dry?'rock_face_03':'forest_ground_04',4.8,.86))
- scene.add(groundMesh(trail,trailColors,alpine?'snow_02':'rocky_trail',3.2,1.04))
-
+ function node(x,s){
+  const p=vertex(x,s)
+  p.x=x;p.s=s
+  return p
+ }
+ // Meter grid around the walkable corridor, stitched to 64 m DEM cells outside.
+ const waterCell=(x,s)=>riverCell(x,s)||(x>=704&&x<=760&&s>=784&&s<=848)
+ const fine=(x,s)=>waterCell(x,s)||nearest(x+4,s+4).distance<20
+ for(let x=-312;x<1504;x+=8)for(let s=-312;s<1632;s+=8){
+  if(fine(x,s)){
+   for(let i=x;i<x+8;i++)for(let j=s;j<s+8;j++){
+    const a=node(i,j),b=node(i+1,j),c=node(i,j+1)
+    triangle(a,b,c);triangle(b,node(i+1,j+1),c)
+   }
+  }else{
+   const a=node(x,s),b=node(x+8,s),c=node(x,s+8),d=node(x+8,s+8)
+   if(Math.min(a.d,b.d,c.d,d.d)>34&&![waterCell(x+8,s),waterCell(x-8,s),waterCell(x,s+8),waterCell(x,s-8)].some(Boolean)){
+    triangle(a,b,c);triangle(b,d,c);continue
+   }
+   const middle=node(x+4,s+4)
+   function edge(p,q,split){
+    const n=split?8:1
+    let last=p
+    for(let i=1;i<=n;i++){
+     const next=node(p.x+(q.x-p.x)*i/n,p.s+(q.s-p.s)*i/n)
+     triangle(last,next,middle);last=next
+    }
+   }
+   edge(a,b,fine(x,s-8));edge(b,d,fine(x+8,s));edge(d,c,fine(x,s+8));edge(c,a,fine(x-8,s))
+  }
+ }
+ const geo=new T.BufferGeometry()
+ geo.setIndex(indices)
+ geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ geo.setAttribute('offsetTrail',new T.Float32BufferAttribute(offsets,1))
+ geo.computeVertexNormals()
+ const land=new T.Mesh(geo,terrainMaterial())
+ land.receiveShadow=true
+ scene.add(land)
  function plant(x,y,s,h,angle,w,d){
   dummy.position.set(x,y,-s);dummy.rotation.set(0,angle,0)
   dummy.scale.set(h*w,h,h*d);dummy.updateMatrix()
   const variety=Math.abs(Math.floor(19*x+31*s))%10
-  const type=variety<3?0:variety<6?1:variety<8||altitude(s)>2600?2:3
+  const type=variety<7?3:variety%3
   trees.push({x,s,type,matrix:dummy.matrix.clone()})
   return Math.min(3.45,h*Math.max(w,d)*[.28,.355,.23,.33][type])
  }
- if(!alpine&&!dry)for(const [x,s,h] of [[-5,1,9],[6,3,10],[10,9,6],[-7,17,11],[-4,34,8],[0,46,10],[-6,53,8]]){
-  if(Math.abs(x-path(s))<3.6)continue
-  const crown=plant(x,ground(x,s),s,h,s,1,1)
-  objects.push({x,s,r:.65,crown})
- }
- for(let i=0;i<4600;i++){
-  const s=rnd()*(route.distanceMeters+60)-23,x=rnd()*150-75,y=ground(x,s)
-  const d=Math.min(Math.abs(x-path(s)),Math.abs(x-path(s,1)))
-  if(s<90&&Math.abs(x)<24&&s>0)continue
-  if(d<3.6||Math.abs(s-276)<16||d<17&&(s<50||stops.some(t=>Math.abs(s-t.at)<14)))continue
+ for(let i=0;i<8500;i++){
+  const t=point(rnd()*route.distanceMeters)
+  const x=t.x+rnd()*110-55,s=t.s+rnd()*110-55
+  const d=nearest(x,s).distance
+  if(s<137&&Math.abs(x)<80&&rnd()<.93)continue
+  const y=ground(x,s)
+  if(Math.abs(ground(x+1,s)-y)>1.2||Math.abs(ground(x,s+1)-y)>1.2)continue
+  if(d<3.1||camps.some(p=>Math.hypot(p.x-x,p.s-s)<16))continue
+  const h=2+rnd()*7
   let crown=0
-  const h=3+rnd()*10
-  if(alpine||dry||rnd()<.19)add(d<10?boulder:rock,0x78796b,x,y,s,h*.24,h*.25,h*.2)
-  else{
-   crown=plant(x,y,s,h,rnd()*Math.PI*2,.86+rnd()*.35,.93+rnd()*.14)
-  }
-  if(d<30)objects.push({x,s,r:.75,crown})
+  if(y*scale+route.start>3190||rnd()<.12)add(d<10?boulder:rock,0x78796b,x,y,s,h*.19,h*.16,h*.17)
+  else crown=plant(x,y,s,h,rnd()*6.28,1,1)
+  if(d<16)objects.push({x,s,r:.75,crown})
  }
- function flags(x,s,y,width){
-  for(const k of [-1,1])box(0x573725,x+k*width/2,y+2.2,s,.12,4.4,.12)
-  for(let i=0;i<24;i++){
-   const f=i/23
-   box([0x1867aa,0xf8f0d8,0xd33f25,0x148579,0xfdb62d][i%5],x+(f-.5)*width,y+4-.82*Math.sin(f*Math.PI),s,width/25,.45,.04,0,.18*Math.cos(f*Math.PI))
+ const flags=bunting(scene)
+ for(const camp of camps){
+  const {x:cx,s:cs,at}=camp
+  const angle=bearing(point(at-18),point(at+18))
+  const dx=Math.cos(angle),ds=-Math.sin(angle)
+  const sx=cx+dx*3,ss=cs+ds*3,sy=ground(sx,ss)+(at===0?.95:0)
+  box(0x53372a,sx,sy+1.82,ss,2.8,.87,.12,-angle)
+  trailSign(scene,camp,angle,sx,sy+1.82,-ss)
+  const top=Math.max(ground(cx,cs),ground(cx+3*dx,cs+3*ds),ground(cx-3*dx,cs-3*ds))+3.7
+  for(const k of [-3,3]){
+   const x=cx+k*dx,s=cs+k*ds,y=ground(x,s)
+   box(0x573725,x,(y+top)/2,s,.12,top-y+.4,.12)
   }
- }
- for(const [s,k] of [[10,-1],[19,1],[34,1],[46,1],[64,-1],[301,1],[880,-1],[route.distanceMeters+6,1],[route.distanceMeters+10,-1]]){
-  const x=path(s)+k*14,y=ground(x,s)
-  objects.push({x,s,r:4.6,house:true})
-  box(0xdecdae,x,y+1,s,7,5,6)
-  for(const side of [-1,1]){
-   box(0x4c515c,x+side*1.96,y+4.1,s,4.4,.24,7.4,0,-side*.34)
-   for(const offset of [-2,0,2]){
-    box(0x245562,x+offset,y+2,s+side*3.03,1.24,1.5,.14)
-    box(0xf5b869,x+offset,y+2,s+side*3.12,.94,1.17,.06)
-    box(0x422e23,x+offset,y+2,s+side*3.18,.08,1.22,.05)
+  const post=k=>new T.Vector3(cx+k*dx,top,-cs-k*ds)
+  flags.strand(post(-3),post(3),.6)
+  for(const k of [-1,1]){
+   lodge(camp,k,angle,ground,box,objects,flags)
+   if(at>17500){
+    const end=post(3*k)
+    end.x-=Math.sin(angle)*9;end.z+=Math.cos(angle)*9
+    const h=ground(end.x,-end.z)
+    end.y=h+1.32
+    box(0x573725,end.x,h+.68,-end.z,.09,1.46,.09)
+    flags.strand(post(3*k),end,.53)
    }
   }
-  box(0x54301e,x-k*3.51,y+1,s,.15,2.7,1.35)
-  box(0x633524,x,y+3.35,s,7.2,.23,6.3)
  }
- flags(-5,9,altitude(9)-1780,15)
- for(let l=0;l<6;l++)box(l===4?0xd59725:0xe4d7bc,-4.3,.28+l*.44,6,2.6-l*.36,.45,2.6-l*.36)
- add(cone,0xc88b26,-4.3,3.25,6,.45,1.52,.45)
- for(let i=0;i<11500;i++){
-  const s=rnd()*route.distanceMeters
-  if(Math.abs(s-276)<16)continue
-  const x=path(s)+(rnd()-.5)*14,d=Math.abs(x-path(s)),y=ground(x,s)
-  if(d<1.7)add(rock,0x92765d,x,y+.108,s,.03+rnd()*.13,.026,.065)
-  else if(alpine||dry||rnd()<.35)add(rock,0x716659,x,y,s,.17+rnd()*.35,.1+rnd()*.18,.31)
-  else for(let k=-1;k<2;k++)add(cone,rnd()<.5?0xac984d:0x69733c,x+k*.08,y+.1,s,.055,.14+rnd()*.36,.05,0,k*.38)
- }
- for(const t of stops)flags(path(t.at),t.at,altitude(t.at)-1780,6)
- box(0x378fa0,0,altitude(276)-1781.3,276,180,.2,20)
- for(let i=0;i<180;i++)box(0xa9ded4,rnd()*150-75,altitude(276)-1781.18,267+rnd()*18,rnd()*3,.035,.12)
- for(let s=260;s<=292;s+=.5){
-  const a=-Math.atan(path(s+.5)-path(s-.5))
-  box(0x986339,path(s),altitude(s)-1779.91,s,4,.23,.49,a)
-  for(const k of [-1,1]){
-   box(0x533328,path(s)+k*1.87,altitude(s)-1778.85,s,.11,.11,.59,a)
-   if(s%2===0)box(0x533328,path(s)+k*1.87,altitude(s)-1779.4,s,.14,1.3,.14)
-  }
+ flags.finish()
+ village(ground,box,nearest,objects)
+ const slab=trailWorks(scene,ground,add,box,timber,rnd)
+ cascades(scene,ground)
+ const foliage=wayside(scene,ground,footing,box)
+ for(let i=0;i<16500;i++){
+  const p=point(rnd()*route.distanceMeters),x=p.x+rnd()*12-6,s=p.s+rnd()*12-6,y=ground(x,s)
+  if(nearest(x,s).distance<1.52)continue
+  if(p.at>2100&&p.at<11400&&rnd()<.17){
+   for(let n=0;n<6;n++){
+    const h=1+rnd()*2.4
+    add(cone,0x67873b,x+rnd()*.6,y+h*.45,s+rnd()*.6,.048,h,.048,0,rnd()*.36-.18)
+   }
+  }else if(p.h>3500||rnd()<.24)add(rock,0x716659,x,y,s,.17+rnd()*.35,.1+rnd()*.18,.31)
+  else add(cone,0x69733c,x,y+.1,s,.055,.14+rnd()*.36,.05)
  }
  for(const [g,list] of batch){
-  const material=g===glass?new T.MeshStandardMaterial({emissive:0xff9835,emissiveIntensity:1.85}):g===rock||g===boulder?surface('rock_face_03',.85):g===timber?surface('weathered_planks',.64):new T.MeshStandardMaterial({flatShading:true})
+  const material=g===glass?new T.MeshStandardMaterial({emissive:0xff9835,emissiveIntensity:1.85}):g===slab?paving():g===rock||g===boulder?surface('rock_face_03',.85):g===timber?surface('weathered_planks',.64):new T.MeshStandardMaterial({flatShading:true})
   const mesh=new T.InstancedMesh(g,material,list.length)
   list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,g===rock||g===boulder||g===timber?c.clone().lerp(new T.Color(0xffffff),.42):c)})
   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
  }
- return {obstacles:objects,updateForest:forest(scene,trees)}
+ const canopy=forest(scene,trees)
+ return {obstacles:objects,updateForest(x,s,resolution){foliage(x,s);canopy(x,s,resolution)}}
 }

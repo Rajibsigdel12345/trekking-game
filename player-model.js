@@ -1,135 +1,122 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import modelURL from './man.glb?url'
+import modelURL from './character_new.glb?url'
 
-const smooth=T.MathUtils.smoothstep
-
-// The supplied GLB is a single, unrigged mesh. Bind it in metre-scale space
-// without modifying the on-disk asset or its embedded material and UVs.
 export async function playerModel(scene){
- const asset=await new GLTFLoader().loadAsync(modelURL)
- const source=asset.scene.getObjectByProperty('isMesh',true)
- const geo=source.geometry
- geo.computeBoundingBox()
- const {min,max}=geo.boundingBox
- const height=1.82/(max.y-min.y)
- geo.translate(-(min.x+max.x)/2,-min.y,0)
- geo.scale(height,height,height)
- geo.rotateY(Math.PI)
- geo.computeTangents()
+ const {scene:model,animations}=await new GLTFLoader().loadAsync(modelURL)
  const root=new T.Group()
- const body=new T.SkinnedMesh(geo,source.material)
- body.name='Trekker - man.glb'
- body.castShadow=body.receiveShadow=true
- body.frustumCulled=false
- // The trail surface sits slightly above the elevation profile.
- root.add(body)
- const bones=[]
- function joint(parent,name,x,y,z){
-  const bone=new T.Bone()
-  bone.name=name;bone.position.set(x,y,z)
-  parent.add(bone);bones.push(bone)
-  return bone
- }
- const pelvis=joint(body,'pelvis',0,.89,0)
- const torso=joint(pelvis,'spine',0,.12,0)
- const head=joint(torso,'head',0,.51,-.012)
+ const bone=name=>model.getObjectByName('mixamorig'+name)
+ const hips=bone('Hips'),spine=bone('Spine'),head=bone('Head')
  const eyes=new T.Object3D()
- eyes.position.set(0,.165,-.075)
+ eyes.position.set(0,.112,.09)
  head.add(eyes)
- const limbs=[]
- for(const side of [-1,1]){
-  const thigh=joint(pelvis,'hip'+side,side*.104,0,0)
-  const knee=joint(thigh,'knee'+side,0,-.43,0)
-  const foot=joint(knee,'ankle'+side,0,-.365,0)
-  const arm=joint(torso,'shoulder'+side,side*.225,.395,0)
-  const elbow=joint(arm,'elbow'+side,side*.052,-.322,0)
-  limbs.push({side,thigh,knee,foot,arm,elbow})
- }
- const position=geo.attributes.position
- const indices=[],weights=[]
- for(let i=0;i<position.count;i++){
-  const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
-  const {arm,elbow,thigh,knee,foot}=limbs[Number(x>0)]
-  const sleeve=smooth(Math.abs(x),.193,.245)*smooth(y,.69,.755)*(1-smooth(y,1.34,1.485))*(1-smooth(z,.082,.158))
-  const leg=(1-smooth(y,.78,.965))*(1-sleeve)
-  const spine=smooth(y,.9,1.115)
-  const neck=smooth(y,1.48,1.59)
-  const bent=1-smooth(y,.408,.518)
-  const ankle=1-smooth(y,.074,.165)
-  const forearm=1-smooth(y,1.026,1.147)
-  const base=1-leg-sleeve
-  const links=[[pelvis,base*(1-spine)],[torso,base*spine*(1-neck)],[head,base*neck],
-   [arm,sleeve*(1-forearm)],[elbow,sleeve*forearm],
-   [thigh,leg*(1-bent)],[knee,leg*bent*(1-ankle)],[foot,leg*ankle]]
-  links.sort((a,b)=>b[1]-a[1])
-  for(const [bone,w] of links.slice(0,4)){indices.push(bones.indexOf(bone));weights.push(w)}
- }
- geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
- geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
- body.normalizeSkinWeights()
- body.bind(new T.Skeleton(bones))
- scene.add(root)
- function walk(m){
-  const breath=Math.sin(m.time*1.9)
-  pelvis.position.y=m.height
-  torso.rotation.set(-.05*m.weight-.26*m.grade-m.shift+.009*breath,.08*m.wave+.12*m.twist,m.bank)
-  head.rotation.set(-.6*torso.rotation.x+m.dip*.6,-.65*torso.rotation.y,-.55*m.bank+.008*breath)
-  for(const {side,thigh,knee,foot,arm,elbow} of limbs){
-   const target=m.feet[side]
-   const down=m.height-(target.y-m.base)-.095
-   const vertical=Math.hypot(down,target.cross)
-   const d=T.MathUtils.clamp(Math.hypot(vertical,target.reach),.066,.795)
-   // Solve in the leg plane, then roll that plane toward the ankle.
-   const bend=Math.acos(T.MathUtils.clamp((d*d-.43**2-.365**2)/(2*.43*.365),-1,1))
-   const flex=Math.atan2(.365*Math.sin(bend),.43+.365*Math.cos(bend))
-   thigh.rotation.set(Math.atan2(target.reach,vertical)+flex,0,Math.atan2(target.cross,down),'ZXY')
-   knee.rotation.set(-bend,0,0)
-   foot.rotation.set(target.pitch,m.facing-target.yaw,0,'YXZ')
-   foot.quaternion.premultiply(knee.quaternion.clone().invert().multiply(thigh.quaternion.clone().invert()))
-   arm.rotation.set(-side*m.wave*(.27+.29*m.run)+.012*breath,0,side*(.025*m.weight+.008*breath))
-   elbow.rotation.x=.07+.17*m.weight+.57*m.run
+ const rest=new Map()
+ model.updateMatrixWorld(true)
+ model.traverse(o=>{
+  if(o.isBone)rest.set(o,o.quaternion.clone())
+  if(o.isMesh){
+   o.castShadow=o.receiveShadow=true
+   o.frustumCulled=false
   }
+ })
+ const size=1.82/1.9
+ const limbs=['Left','Right'].map((name,i)=>{
+  const thigh=bone(name+'UpLeg'),knee=bone(name+'Leg'),foot=bone(name+'Foot')
+  // Store the bind frame relative to a straight, downward pointing limb.
+  function bindFrame(joint,child){
+   const q=joint.getWorldQuaternion(new T.Quaternion())
+   const axis=child.position.clone().normalize().applyQuaternion(q)
+   return q.premultiply(new T.Quaternion().setFromUnitVectors(axis,new T.Vector3(0,-1,0)))
+  }
+  return {side:i?1:-1,thigh,knee,foot,arm:bone(name+'Arm'),elbow:bone(name+'ForeArm'),hand:bone(name+'Hand'),
+   upper:knee.position.length()*size,lower:foot.position.length()*size,
+   thighFrame:bindFrame(thigh,knee),kneeFrame:bindFrame(knee,foot),
+   footFrame:foot.getWorldQuaternion(new T.Quaternion())}
+ })
+ const sole=bone('LeftFoot').getWorldPosition(new T.Vector3()).y*size
+ const hipOffset=-limbs[0].thigh.position.y
+ model.scale.setScalar(size)
+ model.rotation.y=Math.PI
+ root.add(model)
+ scene.add(root)
+
+ // Sample only upper-body rotations. The controller owns translation and
+ // heading, and terrain IK owns the legs. Left heel strike is at 1/4 cycle.
+ function upperBody(name){
+  const clip=animations.find(a=>a.name===name)
+  return clip.tracks.flatMap(track=>{
+   const [key,property]=track.name.split('.')
+   const joint=model.getObjectByName(key)
+   if(property!=='quaternion'||!rest.has(joint)||!spine.getObjectByName(key))return []
+   const curve=track.createInterpolant()
+   const q=new T.Quaternion()
+   return [(phase,weight)=>joint.quaternion.slerp(q.fromArray(curve.evaluate(phase*clip.duration)),weight)]
+  })
  }
- function step(t,moving){
-  const wave=moving?Math.sin(t):0
-  pelvis.position.y=.89
-  torso.rotation.set(0,wave*.055,0)
-  head.rotation.set(0,-wave*.04,0)
-  for(const {side,thigh,knee,foot,arm,elbow} of limbs){
-   thigh.rotation.set(side*.43*wave,0,0)
-   knee.rotation.x=moving?-.52*Math.max(0,side*Math.cos(t)):0
-   foot.rotation.set(0,0,0)
-   foot.rotation.x=-.43*(knee.rotation.x+thigh.rotation.x)
-   arm.rotation.set(-side*wave*.265,0,0)
-   elbow.rotation.x=moving?.18:0
+ const walking=upperBody('Walking'),running=upperBody('Running')
+ function step(){
+  for(const [joint,q] of rest)joint.quaternion.copy(q)
+  hips.position.set(0,1.009375,0)
+ }
+ const rotation=(x,y=0,z=0,order='XYZ')=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,order))
+ function leg(limb,down,reach,cross,pitch=0,yaw=0){
+  const {upper:a,lower:b,thigh,knee,foot,thighFrame,kneeFrame,footFrame}=limb
+  const vertical=Math.hypot(down,cross)
+  const d=T.MathUtils.clamp(Math.hypot(vertical,reach),Math.abs(a-b)+.001,a+b)
+  const bend=Math.acos(T.MathUtils.clamp((d*d-a*a-b*b)/(2*a*b),-1,1))
+  const flex=Math.atan2(b*Math.sin(bend),a+b*Math.cos(bend))
+  const x=-Math.atan2(reach,vertical)-flex,z=-Math.atan2(cross,down)
+  const upper=rotation(x,0,z,'ZXY').multiply(thighFrame)
+  const lower=rotation(x+bend,0,z,'ZXY').multiply(kneeFrame)
+  thigh.quaternion.copy(upper)
+  knee.quaternion.copy(upper.invert().multiply(lower))
+  foot.quaternion.copy(lower.invert().multiply(rotation(-pitch,yaw,0,'YXZ')).multiply(footFrame))
+ }
+ function walk(m){
+  step()
+  const phase=(m.phase*.5+.25)%1
+  for(const sample of walking)sample(phase,m.weight)
+  for(const sample of running)sample(phase,m.run*m.weight)
+  hips.position.y=(m.height+sole-.095)/size+hipOffset
+  spine.quaternion.premultiply(rotation(.26*m.grade+m.shift+.009*Math.sin(m.time*1.9),.12*m.twist,-m.bank))
+  head.rotateX(-.15*m.grade-m.dip*.6)
+  for(const l of limbs){
+   const t=m.feet[l.side]
+   leg(l,m.height-(t.y-m.base)-.095,t.reach,t.cross+l.side*(.104-Math.abs(l.thigh.position.x)*size),t.pitch,m.facing-t.yaw)
   }
  }
  function pose(enabled){
-  step(0,false)
+  step()
   if(!enabled)return
-  torso.rotation.y=-.13
-  head.rotation.set(.04,.32,-.045)
-  limbs[1].arm.rotation.set(.36,0,.12)
-  limbs[1].elbow.rotation.x=.63
+  spine.rotateY(-.13)
+  head.rotateY(.32)
+  limbs[1].arm.rotateX(-.36)
+  limbs[1].elbow.rotateX(-.63)
  }
  function ride(index,distance){
-  const horse=index===1
-  const phase=index===2?distance*2.8:0
-  torso.rotation.set(horse?-.04:-.14,0,0)
-  head.rotation.set(horse?.04:.14,0,0)
-  for(const {side,thigh,knee,foot,arm,elbow} of limbs){
-   const drop=index===2?.57-side*.15*Math.cos(phase):horse?.65:.55
-   const reach=index===2?.09+side*.15*Math.sin(phase):.145
-   const bend=Math.acos(Math.min(.998,Math.hypot(drop,reach)/.795))
-   thigh.rotation.set(bend+Math.atan2(reach,drop),0,side*(horse?.61:.105),'ZXY')
-   knee.rotation.set(-2*bend,0,-side*(horse?.56:.1))
-   foot.rotation.x=bend-Math.atan2(reach,drop)
-   arm.rotation.set(horse?.5:.48,0,0)
-   elbow.rotation.x=horse?.65:.46
+  step()
+  const horse=index===1,bike=index===2
+  spine.rotateX(horse?.04:.32)
+  if(!horse)hips.position.y-=.065
+  for(const l of limbs){
+   const phase=distance*2.8
+   const drop=bike?.57-l.side*.15*Math.cos(phase):horse?.65:.55
+   const reach=bike?.09+l.side*.15*Math.sin(phase):.145
+   leg(l,drop,reach,l.side*(horse?.23:.07))
+   l.arm.rotateX(-.5)
+   l.elbow.rotateX(horse?-.65:-.46)
+   if(!horse){
+    // Reach the grips in the parent's frame, independent of the bike heading.
+    const grip=root.localToWorld(new T.Vector3(l.side*.27,1.04-(bike?.04:.02),-.49))
+    for(let i=0;i<4;i++)for(const joint of [l.elbow,l.arm]){
+     const wrist=l.hand.getWorldPosition(new T.Vector3())
+     const from=joint.parent.worldToLocal(wrist).sub(joint.position).normalize()
+     const to=joint.parent.worldToLocal(grip.clone()).sub(joint.position).normalize()
+     joint.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(from,to))
+    }
+   }
   }
  }
+ step()
  return {root,eyes,walk,step,ride,pose}
 }
-
-

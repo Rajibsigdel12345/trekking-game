@@ -27,7 +27,7 @@ function pine(detailed,type){
   for(let i=0;i<14;i++){
    const a=i*2.4,r=.15*(1-i/16),y=.55+.027*i
    const size=.155+random()*.035
-   const crown=new T.IcosahedronGeometry(size,detailed?3:0)
+   const crown=new T.IcosahedronGeometry(size,detailed?1:0)
    const pos=crown.attributes.position
    const pt=j=>[r*Math.cos(a)+pos.getX(j),y+pos.getY(j)*.89,r*Math.sin(a)+pos.getZ(j)]
    for(let j=0;j<pos.count;j+=3)triangle(pt(j),pt(j+1),pt(j+2),new T.Color(0x587534).multiplyScalar(.68+i*.042+.07*Math.sin(j)))
@@ -95,7 +95,7 @@ export function forest(scene,trees){
  return (x,s,scale)=>{
   if(Math.hypot(x-lastX,s-lastS)<4&&scale===lastScale)return
   lastX=x;lastS=s;lastScale=scale
-  const radius=scale>=1?46:23
+  const radius=scale>=1?36:21
   for(const mesh of meshes)mesh.count=0
   for(const t of trees){
    const distance=Math.hypot(x-t.x,s-t.s)

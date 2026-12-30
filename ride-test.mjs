@@ -9,18 +9,20 @@ try{
  await page.route('**/main.js*',async r=>{
   const response=await r.fetch()
   await r.fulfill({response,body:await response.text()+`
+   const {point}=await import("/geography.js")
+   function relocate(at){Object.assign(p,point(at));walk=motion()}
    window.checkRide=()=>{
-    p.s=253;p.x=path(253);p.next=0;energy=100
+    relocate(stops[0].at-180);p.next=0;energy=100
     for(let i=0;i<300&&p.next===0;i++){
      keys={ArrowUp:true,ShiftLeft:true}
-     yaw=Math.atan2(path(p.s+.6)-p.x,.6)
+     yaw=aim(p,stops[0])
      update(.08)
     }
-    keys={};p.s=12;p.x=path(12);hero.root.rotation.y=0;rideSlope=0;yaw=1.36;pitch=.08;zoom=3.45
+    keys={};relocate(96);hero.root.rotation.y=0;rideSlope=0;yaw=1.36;pitch=.08;zoom=3.45
     $('toast').hidden=true;render()
     return [ride,p.next]
    }
-   window.frameTest=(s,a,z)=>{p.s=s;p.x=path(s);yaw=a;zoom=z;pitch=.05;$('toast').hidden=true;render()}`})
+   window.frameTest=(s,a,z)=>{relocate(s*8);yaw=a;zoom=z;pitch=.05;$('toast').hidden=true;render()}`})
  })
  await page.goto('http://127.0.0.1:5173',{waitUntil:'networkidle',timeout:90000})
  await page.waitForFunction(()=>document.getElementById('height').textContent,null,{timeout:45000})

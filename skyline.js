@@ -1,10 +1,11 @@
-import {ranges,flock} from './ranges.js'
+import {cloudBanks} from './wayside.js'
+import {flock} from './ranges.js'
 import * as T from 'three'
 
-// A distant, non-colliding skyline follows the valley at a slower apparent speed.
+// Only the sky dome follows the camera. The mountains stay in world space.
 export function skyline(scene){
  const group=new T.Group()
- const sky=new T.Mesh(new T.SphereGeometry(1150,40,26),new T.ShaderMaterial({
+ const sky=new T.Mesh(new T.SphereGeometry(5100,40,26),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:{light:{value:1}},
   vertexShader:'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader:`varying vec3 d; uniform float light;
@@ -20,17 +21,13 @@ export function skyline(scene){
  }))
  sky.renderOrder=-10
  group.add(sky)
- ranges(group)
+
  scene.add(group)
- const birds=flock(scene)
- let high
- return (pos,air,time,scale)=>{
-  if(high!==(scale>=1)){
-   high=scale>=1
-   for(const m of group.children)m.userData.detail?.(high)
-  }
+ const birds=flock(scene),clouds=cloudBanks(scene)
+ return (pos,air,time)=>{
   birds(pos,time,air.night)
-  group.position.set(pos.x*.8,pos.y,pos.z)
+  clouds(pos,air,time)
+  group.position.set(pos.x,pos.y,pos.z)
   sky.material.uniforms.light.value=air.night?.22:1-air.w*.055
  }
 }

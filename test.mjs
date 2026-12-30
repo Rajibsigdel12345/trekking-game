@@ -1,35 +1,42 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fresh,advance,path,stops,route} from './game.js'
-for(const b of [0,1])test('Cedar branch '+b,()=>{
- const p=fresh()
- for(let s=0;s<=1200;s++)advance(p,path(s,b),s)
- assert.equal(p.next,3)
- assert.ok(p.gain>160)
- assert.equal(advance(p,path(1200),1200),undefined)
- assert.equal(fresh().next,0)
+import {fresh,advance,stops,route,trail,nearest,camps,point} from './game.js'
+import {initial,routes,rank,reward,save,read} from './campaign.js'
+test('mapped trek follows the valley and turns west into the sanctuary',()=>{
+ const p=fresh(),passed=[]
+ for(const t of trail){
+  const stop=advance(p,t.x,t.s)
+  if(stop)passed.push(stop.name)
+ }
+ assert.deepEqual(passed,['Sinuwa','Bamboo','Dovan','Himalaya','Deurali','Machhapuchhre Base Camp','Annapurna Base Camp'])
+ assert.ok(route.distanceMeters>20900&&route.distanceMeters<21000)
+ assert.ok(p.gain>1970&&p.gain<3500)
+ assert.ok(stops.at(-1).x<stops.at(-2).x)
+ assert.equal(point(route.distanceMeters).h,4130)
+ for(const t of camps)assert.ok(Math.abs(nearest(t.x,t.s).at-t.at)<10)
+ assert.equal(routes.length,1)
 })
-test('Order and duplicate protection',()=>{
+test('out of order visits and off-trail movement do not advance the trek',()=>{
  const p=fresh()
- for(const i of [2,1,0,0])advance(p,path(stops[i].at),stops[i].at)
- assert.equal(p.next,1)
+ advance(p,stops[1].x,stops[1].s)
+ assert.equal(p.next,0)
+ advance(p,5000,5000)
+ assert.equal(p.at,0)
 })
-import {initial,routes,locks,rank,reward,save,read} from './campaign.js'
-test('campaign requirements, rewards, recovery',()=>{
+test('rewards, save recovery and fictional trail migration',()=>{
  const u=initial()
- assert.ok(locks(u,8).length)
- u.gear=[0,2,2]
- routes.forEach((r,id)=>{
- assert.deepEqual(locks(u,id),[])
- const run={token:id,distance:1300,gain:250,time:520}
- assert.equal(reward(u,id,run).xp,r.xp)
- assert.equal(reward(u,id,run),undefined)
- })
- assert.equal(rank(u),9)
- assert.equal(u.xp,27500)
+ const run={token:1,distance:20000,gain:2500,time:520}
+ assert.equal(reward(u,0,run).xp,route.xp)
+ assert.equal(reward(u,0,run),undefined)
+ assert.equal(rank(u),2)
  const store={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
  save(store,u);save(store,u);store.trek='broken'
- assert.equal(read(store).xp,27500)
+ assert.equal(read(store).xp,route.xp)
+ store.trek=JSON.stringify({...u,active:4,clears:Array(11).fill(1),run})
+ const migrated=read(store)
+ assert.equal(migrated.xp,route.xp)
+ assert.equal(migrated.run,undefined)
+ assert.deepEqual(migrated.clears,[0])
 })
 import {condition,tick,rest,purchase} from './survival.js'
 test('staged climb limits altitude strain and rest improves recovery',()=>{
