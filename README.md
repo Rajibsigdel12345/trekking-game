@@ -6,7 +6,7 @@ Run npm.cmd install after a fresh checkout, then npm.cmd run dev. Open the local
 
 Start at Chhomrong. Press M for the north-up route map. Press F and hold W for assistance, or use WASD and the mouse to walk freely. V switches cameras, C toggles jogging and Shift sprints. Rest with R at the flags and manage supplies with I. Visit Sinuwa, Bamboo, Dovan, Himalaya, Deurali and Machhapuchhre Base Camp in order before the westward approach to Annapurna Base Camp.
 
-The playable world uses 1:8 scale. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The skyline is fixed to the regional elevation grid. Structures, vegetation, terrace details, snow cover and weather are illustrative. Use the game for entertainment only.
+The playable world uses 1:8 scale. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The surrounding mountains come from the ABC trail kit and are not survey data; peak labels point to the kit summit nearest the real bearing. Structures, vegetation, terrace details, snow cover and weather are illustrative. Use the game for entertainment only.
 
 ## Map data
 
@@ -20,7 +20,13 @@ The additional waterways, bridge and stair intervals, and Chhomrong building cen
 
 The [vlog preview](https://www.youtube.com/watch?v=Omdf4okU8Ec) and Nepal 8th Wonder?s [Annapurna trek photo journal](https://nepal8thwonder.com/annapurna-base-camp-trek/) informed the green-season scenery. Waymarks, hillside falls, lodge details and prayer flags are generated for the game. Their positions are illustrative.
 
+## Scenery
+
+The look comes from the ABC trail kit in public/trail (models, textures and mountain heights). kit-models.js loads and instances the models, kit-ground.js holds the ground material and mountains, kit-sky.js the sky, sun and haze. Walkable heights within 84 units of the route still come from the game's own elevation data. Low quality also reduces plants, tree distance and texture size, and is the default on touch devices until a preset is chosen.
+
 ## Verification
+
+node tests/scenery-test.mjs fails if scenery changes alter walkable heights or obstacles. node tests/features-test.mjs covers menus, camp services, presets, resume, rescue and touch defaults. Both accept TREK_URL when the server is not on port 5173.
 
 Run node tests/terrain-test.mjs with the development server active to capture terrain and mountain previews.
 

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {sunDirection} from './kit-sky.js'
+import {setWet} from './kit-models.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 // Tileable 3D value noise. Hardware trilinear filtering interpolates the lattice.
@@ -53,7 +55,7 @@ varying vec2 coord;
 uniform sampler2D source, depthMap, glow;
 uniform highp sampler3D field;
 uniform mat4 inverseVP, previousVP;
-uniform vec3 eye;
+uniform vec3 eye, haze, sunward, sunlight;
 uniform float seconds, mist, shutter, daylight;
 uniform int samplesFog;
 void main(){
@@ -89,8 +91,8 @@ void main(){
     integrated+=smoothstep(.28,.8,density)*exp(-max(0.,point.y-eye.y)*.04);
   }
   float scatter=1.-exp(-mist*stepSize*integrated);
-  float sun=pow(max(0.,dot(direction,normalize(vec3(.31,.315,-1.)))),14.);
-  col=mix(col,daylight*(vec3(.65,.75,.88)+sun*vec3(.42,.31,.16)),scatter);
+  float sun=pow(max(0.,dot(direction,sunward)),14.);
+  col=mix(col,haze+sun*sunlight*.4*daylight,scatter);
   gl_FragColor=vec4(col+texture2D(glow,coord).rgb*1.08,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -112,15 +114,13 @@ export function graphics(renderer,scene,camera){
     source:{value:target.texture},depthMap:{value:target.depthTexture},glow:{value:b.texture},
     field:{value:noiseVolume()},inverseVP:{value:new T.Matrix4()},previousVP:{value:new T.Matrix4()},
     eye:{value:camera.position},seconds:{value:0},mist:{value:0},shutter:{value:0},
-    daylight:{value:1},samplesFog:{value:8}
+    daylight:{value:1},haze:{value:scene.fog.color},sunward:{value:sunDirection},sunlight:{value:new T.Color(1,.75,.4)},samplesFog:{value:8}
   }
   const output=screen(uniforms,finalShader)
   const vp=new T.Matrix4(),size=new T.Vector2()
   let last=0
-  const coated=[]
-  scene.traverse(o=>{if(o.material?.isMeshPhysicalMaterial)coated.push(o.material)})
   return (air,time,paused,allowBlur)=>{
-    for(const material of coated)material.clearcoat=air.w===4||air.w===5?.67:.07
+    setWet(air.w===4||air.w===5)
     const scale=renderer.getPixelRatio()
     const high=hdr&&scale>=1
     if(!high){

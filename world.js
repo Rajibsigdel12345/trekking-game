@@ -4,7 +4,8 @@ import {buildLandmarks} from './landmarks.js'
 import {wayside,bunting,lodge,cascades} from './wayside.js'
 import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
-import {surface, terrainMaterial,paving} from './materials.js'
+import {boxMaterial,matrix,scenery} from './kit-models.js'
+import {terrainMaterial,massif,surround,weights,along} from './kit-ground.js'
 import * as T from 'three'
 import {route,point,nearest,clamp,camps,bearing,scale} from './game.js'
 import {terrain} from './geography.js'
@@ -12,21 +13,22 @@ import {terrain} from './geography.js'
 // The mesh and IK sample identical triangles. Blend a narrow walking bench
 // into the DEM, retaining the valley sides and ridgelines further away.
 const heights=new Map()
+export const block=[-312,1504,-312,1888]
 function trailSign(scene,camp,angle,x,y,s){
  const canvas=document.createElement('canvas')
  canvas.width=768;canvas.height=224
  const ctx=canvas.getContext('2d')
- ctx.fillStyle='#164441';ctx.fillRect(0,0,768,224)
- ctx.strokeStyle='#dfd6aa';ctx.lineWidth=5;ctx.strokeRect(9,9,750,206)
- ctx.textAlign='center';ctx.fillStyle='#f5ce72';ctx.font='bold 26px sans-serif'
+ ctx.fillStyle='#16191b';ctx.fillRect(0,0,768,224)
+ ctx.strokeStyle='#d9a82b';ctx.lineWidth=5;ctx.strokeRect(9,9,750,206)
+ ctx.textAlign='center';ctx.fillStyle='#e9e4d6';ctx.font='bold 26px sans-serif'
  ctx.fillText('ANNAPURNA   /   NEPAL',384,53)
- ctx.fillStyle='#fff9df';ctx.font='bold 55px sans-serif'
+ ctx.fillStyle='#f2c12e';ctx.font='bold 55px sans-serif'
  ctx.fillText(camp.name.toUpperCase(),384,127,710)
  ctx.font='bold 36px sans-serif'
  ctx.fillText(camp.subtitle??(camp.h.toLocaleString('en-US')+' m'),384,184)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace
- const sign=new T.Mesh(new T.PlaneGeometry(2.72,.8),new T.MeshBasicMaterial({map}))
+ const sign=new T.Mesh(new T.PlaneGeometry(2.72,.8),new T.MeshStandardMaterial({map,roughness:.7}))
  sign.rotation.y=-angle
  sign.position.set(x-.16*Math.sin(angle),y,s+.16*Math.cos(angle))
  scene.add(sign)
@@ -51,7 +53,8 @@ function vertex(x,s){
   if(channel<4&&p.distance<9&&p.at>1320&&p.at<1490)
    h-=22*(1-T.MathUtils.smoothstep(channel,1,4))*(1-T.MathUtils.smoothstep(p.distance,5,9))
   h=bedAt(x,s,h,p.distance)
-  heights.set(key,{y:(h-route.start)/scale,d:p.distance})
+  // Beyond the walkable strip the slopes climb into the kit's mountains.
+  heights.set(key,{y:surround(x,s,(h-route.start)/scale),d:p.distance})
  }
  return heights.get(key)
 }
@@ -67,24 +70,12 @@ export function landscape(scene){
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
 
  const trees=[],objects=[],batch=new Map(),dummy=new T.Object3D()
- const cube=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),cone=new T.ConeGeometry(1,1,8)
- function add(g,c,x,y,s,w,h,d,a=0,r=0,pitch=0){
-  dummy.position.set(x,y,-s);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,a,r);dummy.updateMatrix()
-  if(!batch.has(g))batch.set(g,[])
-  batch.get(g).push([dummy.matrix.clone(),new T.Color(c)])
+ const cube=new T.BoxGeometry(),props=scenery(scene),put=props.put
+ function box(kind,x,y,s,w,h,d,a=0,r=0,pitch=0){
+  dummy.position.set(x,y,-s);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,a,r,'YXZ');dummy.updateMatrix()
+  if(!batch.has(kind))batch.set(kind,[])
+  batch.get(kind).push(dummy.matrix.clone())
  }
- const glass=new T.BoxGeometry()
- const boulder=new T.IcosahedronGeometry(1,5)
- const points=boulder.attributes.position
- for(let i=0;i<points.count;i++){
-  const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
-  const radius=1+.13*Math.sin(4*x+3*z)*Math.cos(5*y-z)+.045*Math.sin(13*z+9*x)
-  points.setXYZ(i,x*radius,y*radius,z*radius)
- }
- boulder.computeVertexNormals()
- const timber=new T.BoxGeometry()
- const wood=new Set([0x53372a,0x573725,0x54301e,0x633524,0x986339,0x533328])
- const box=(...args)=>add(args[0]===0xf5b869?glass:wood.has(args[0])?timber:cube,...args)
  const xyz=[],offsets=[],indices=[]
  function triangle(a,b,c){
   for(const p of [a,b,c]){
@@ -104,7 +95,7 @@ export function landscape(scene){
  // Meter grid around the walkable corridor, stitched to 64 m DEM cells outside.
  const waterCell=(x,s)=>riverCell(x,s)||(x>=704&&x<=760&&s>=784&&s<=848)
  const fine=(x,s)=>waterCell(x,s)||nearest(x+4,s+4).distance<20
- for(let x=-312;x<1504;x+=8)for(let s=-312;s<1632;s+=8){
+ for(let x=block[0];x<block[1];x+=8)for(let s=block[2];s<block[3];s+=8){
   if(fine(x,s)){
    for(let i=x;i<x+8;i++)for(let j=s;j<s+8;j++){
     const a=node(i,j),b=node(i+1,j),c=node(i,j+1)
@@ -132,14 +123,27 @@ export function landscape(scene){
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geo.setAttribute('offsetTrail',new T.Float32BufferAttribute(offsets,1))
  geo.computeVertexNormals()
+ // Ground cover blend per vertex, stored as half weights in bytes.
+ const wa=new Uint8Array(offsets.length*4),wb=new Uint8Array(offsets.length*4),normal=geo.attributes.normal
+ for(let i=0;i<offsets.length;i++){
+  const x=xyz[3*i],y=xyz[3*i+1],s=-xyz[3*i+2]
+  const p=offsets[i]<8?nearest(x,s):null,q=p?{at:p.at,y:(p.h-route.start)/scale}:along(x,s)
+  const w=weights(x,y,s,normal.getY(i),q.at,q.y,p?p.distance:q.distance)
+  for(let k=0;k<4;k++){wa[4*i+k]=Math.min(255,w[k]*127.5);wb[4*i+k]=Math.min(255,w[4+k]*127.5)}
+ }
+ geo.setAttribute('wa',new T.BufferAttribute(wa,4,true));geo.setAttribute('wb',new T.BufferAttribute(wb,4,true))
  chunks(scene,geo,terrainMaterial(),true)
- function plant(x,y,s,h,angle,w,d){
-  dummy.position.set(x,y,-s);dummy.rotation.set(0,angle,0)
-  dummy.scale.set(h*w,h,h*d);dummy.updateMatrix()
+ // The crown radius keeps the camera where it always stopped.
+ function plant(x,y,s,h){
   const variety=Math.abs(Math.floor(19*x+31*s))%10
   const type=variety<7?3:variety%3
-  trees.push({x,s,type,matrix:dummy.matrix.clone()})
-  return Math.min(3.45,h*Math.max(w,d)*[.28,.355,.23,.33][type])
+  trees.push({x,s,y,h})
+  return Math.min(3.45,h*[.28,.355,.23,.33][type])
+ }
+ function stone(x,y,s,w,h,d,turn,small){
+  const n=Math.floor(Math.abs(x*17+s*29))
+  const alpine=y*scale+route.start>3190,name=alpine?'boulder_alpine':w>.95?'boulder_big':'boulder_'+'abc'[n%3]
+  put(name,matrix(x,y-h*.25,s,turn+n%6,w*2.1,h*2.4,d*2.1),small?90:w>.9?330:200)
  }
  for(let i=0;i<8500;i++){
   const t=point(rnd()*route.distanceMeters)
@@ -151,8 +155,8 @@ export function landscape(scene){
   if(d<3.1||camps.some(p=>Math.hypot(p.x-x,p.s-s)<16))continue
   const h=2+rnd()*7
   let crown=0
-  if(y*scale+route.start>3190||rnd()<.12)add(d<10?boulder:rock,0x78796b,x,y,s,h*.19,h*.16,h*.17)
-  else crown=plant(x,y,s,h,rnd()*6.28,1,1)
+  if(y*scale+route.start>3190||rnd()<.12)stone(x,y,s,h*.19,h*.16,h*.17,0)
+  else {rnd();crown=plant(x,y,s,h)}
   if(d<16)objects.push({x,s,r:.75,crown})
  }
  const flags=bunting(scene)
@@ -161,60 +165,55 @@ export function landscape(scene){
   const angle=bearing(point(at-18),point(at+18))
   const dx=Math.cos(angle),ds=-Math.sin(angle)
   const sx=cx+dx*3,ss=cs+ds*3,sy=ground(sx,ss)+(at===0?.95:0)
-  box(0x53372a,sx,sy+1.82,ss,2.8,.87,.12,-angle)
+  box('timber',sx,sy+1.82,ss,2.8,.87,.12,-angle)
   trailSign(scene,camp,angle,sx,sy+1.82,-ss)
   const top=Math.max(ground(cx,cs),ground(cx+3*dx,cs+3*ds),ground(cx-3*dx,cs-3*ds))+3.7
   for(const k of [-3,3]){
    const x=cx+k*dx,s=cs+k*ds,y=ground(x,s)
-   box(0x573725,x,(y+top)/2,s,.12,top-y+.4,.12)
+   box('timber',x,(y+top)/2,s,.12,top-y+.4,.12)
   }
   const post=k=>new T.Vector3(cx+k*dx,top,-cs-k*ds)
   flags.strand(post(-3),post(3),.6)
   for(const k of [-1,1]){
-   lodge(camp,k,angle,ground,box,objects,flags)
+   lodge(camp,k,angle,ground,box,objects,flags,put)
    if(at>17500){
     const end=post(3*k)
     end.x-=Math.sin(angle)*9;end.z+=Math.cos(angle)*9
     const h=ground(end.x,-end.z)
     end.y=h+1.32
-    box(0x573725,end.x,h+.68,-end.z,.09,1.46,.09)
+    box('timber',end.x,h+.68,-end.z,.09,1.46,.09)
     flags.strand(post(3*k),end,.53)
    }
   }
  }
- buildLandmarks({ground,box,add,boulder,objects,sign:(...args)=>trailSign(scene,...args)})
+ buildLandmarks({ground,box,put,objects,sign:(...args)=>trailSign(scene,...args)})
  flags.finish()
- village(ground,box,nearest,objects)
- const slab=trailWorks(scene,ground,add,box,timber,rnd)
+ village(ground,box,nearest,objects,put)
+ trailWorks(scene,ground,box,put,rnd)
  cascades(scene,ground)
- const foliage=wayside(scene,ground,footing,box)
- for(let i=0;i<16500;i++){
-  const p=point(rnd()*route.distanceMeters),x=p.x+rnd()*12-6,s=p.s+rnd()*12-6,y=ground(x,s)
-  if(nearest(x,s).distance<1.52)continue
-  if(p.at>2100&&p.at<11400&&rnd()<.17){
-   for(let n=0;n<6;n++){
-    const h=1+rnd()*2.4
-    add(cone,0x67873b,x+rnd()*.6,y+h*.45,s+rnd()*.6,.048,h,.048,0,rnd()*.36-.18)
-   }
-  }else if(p.h>3500||rnd()<.24)add(rock,0x716659,x,y,s,.17+rnd()*.35,.1+rnd()*.18,.31)
-  else add(cone,0x69733c,x,y+.1,s,.055,.14+rnd()*.36,.05)
+ const foliage=wayside(scene,ground,footing,box,objects)
+ // Loose stones between the obstacles.
+ for(let i=0;i<5200;i++){
+  const p=point(rnd()*route.distanceMeters),x=p.x+rnd()*14-7,s=p.s+rnd()*14-7
+  if(nearest(x,s).distance<1.75||p.h<3300&&rnd()<.55)continue
+  const w=.1+rnd()**2*.34
+  stone(x,ground(x,s),s,w,w*.8,w*.9,rnd()*6,true)
  }
- for(const [g,list] of batch){
-  const material=g===glass?new T.MeshStandardMaterial({emissive:0xff9835,emissiveIntensity:1.85}):g===slab?paving():g===rock||g===boulder?surface('rock_face_03',.85):g===timber?surface('weathered_planks',.64):new T.MeshStandardMaterial({flatShading:true})
-  const cells=new Map()
-  for(const item of list){
-   const e=item[0].elements
-   const key=Math.floor(e[12]/128)+64*Math.floor(e[14]/128)
+ heritage(ground,objects,put)
+ for(const [kind,list] of batch){
+  const material=boxMaterial(kind),cells=new Map()
+  for(const m of list){
+   const key=Math.floor(m.elements[12]/128)+64*Math.floor(m.elements[14]/128)
    if(!cells.has(key))cells.set(key,[])
-   cells.get(key).push(item)
+   cells.get(key).push(m)
   }
-  for(const instances of cells.values()){
-  const mesh=new T.InstancedMesh(g,material,instances.length)
-  instances.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,g===rock||g===boulder||g===timber?c.clone().lerp(new T.Color(0xffffff),.42):c)})
-  mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+  for(const group of cells.values()){
+   const mesh=new T.InstancedMesh(cube,material,group.length)
+   group.forEach((m,i)=>mesh.setMatrixAt(i,m))
+   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
   }
  }
- const heritageView=heritage(scene,ground,objects)
- const canopy=forest(scene,trees)
- return {obstacles:objects,updateForest(x,s,resolution){heritageView(x,s);foliage(x,s);canopy(x,s,resolution)}}
+ props.finish()
+ const canopy=forest(scene,trees,ground,point,nearest,route.distanceMeters,(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9))
+ return {obstacles:objects,updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
 }

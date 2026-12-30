@@ -1,11 +1,12 @@
 ﻿import {camps} from './geography.js'
 import {Vector3} from 'three'
 
-// Summit grid points in the same east/north frame as massif.js.
+// Kit summits in the game's east/north frame: name, real elevation, x, s, scene height.
+const south=['Annapurna South',7219,-1394,1174,1449],main=['Annapurna I',8091,-1058,3747,1885],fish=['Machhapuchhre',6993,2821,976,1205]
 const views=[
- {camp:6,title:'Machhapuchhre Base Camp',yaw:2.22,tilt:.39,width:.98,peaks:[['Machhapuchhre',6993,1568,1104]]},
- {camp:7,title:'Annapurna Sanctuary',yaw:-1.17,tilt:.22,width:1.52,peaks:[['Annapurna South',7219,-144,1384],['Annapurna I',8091,112,2464]]},
- {camp:7,title:'South face from Annapurna Base Camp',yaw:-.62,tilt:.31,width:.95,peaks:[['Annapurna I',8091,112,2464]]}
+ {camp:6,title:'Machhapuchhre Base Camp',yaw:1.85,tilt:.34,width:.98,peaks:[fish]},
+ {camp:7,title:'Annapurna Sanctuary',yaw:-1.22,tilt:.3,width:1.6,peaks:[south,main]},
+ {camp:7,title:'South face from Annapurna Base Camp',yaw:-.7,tilt:.38,width:.95,peaks:[main]}
 ]
 export function lookout(camera){
  const panel=document.createElement('div')
@@ -40,8 +41,8 @@ export function lookout(camera){
    camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
-   peaks.forEach(([,h,x,s],i)=>{
-    const v=new Vector3(x,(h-2160)/8,-s).project(camera)
+   peaks.forEach(([,,x,s,y],i)=>{
+    const v=new Vector3(x,y,-s).project(camera)
     const el=panel.children[i]
     const edge=el.offsetWidth/2+6
     el.style.left=Math.max(edge,Math.min(innerWidth-edge,(1+v.x)*innerWidth/2))+'px'

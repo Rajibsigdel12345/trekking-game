@@ -3,7 +3,8 @@ import {lookout} from './lookout.js'
 import {transport,modes} from './transport.js'
 import {selfieMode} from './selfie.js'
 import {graphics} from './graphics.js'
-import {massif} from './massif.js'
+import {massif,loadGround,groundDetail} from './kit-ground.js'
+import {loadModels,wind} from './kit-models.js'
 import {skyline} from './skyline.js'
 import {hud,atlasMap} from './hud.js'
 import {ambience,soundOn} from './ambience.js'
@@ -11,28 +12,34 @@ import * as T from 'three'
 import {save,rank,ranks,reward} from './campaign.js'
 import {user,fresh,advance,nearest,stops,route,clamp,aim,scale,camps} from './game.js'
 import {motion,steer,gait} from './locomotion.js'
-import {landscape,floor,footing} from './world.js'
+import {landscape,floor,footing,block} from './world.js'
 import {trekker} from './character.js'
 import {playerModel} from './player-model.js'
 import {condition,tick,rest,weather,tiers,slots,price,purchase,cap} from './survival.js'
 const $=id=>document.getElementById(id)
 const renderer=new T.WebGLRenderer({antialias:true})
 document.body.prepend(renderer.domElement)
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.08,5400)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.08,9000)
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
 onresize=resize;resize()
-scene.background=new T.Color(0x83addd);scene.fog=new T.FogExp2(0xc4dce2,.00195)
-scene.add(new T.HemisphereLight(0xfffafa,0xc9c0ac,1.32))
+scene.fog=new T.FogExp2(0xa9c3dc,.0003)
 const sun=new T.DirectionalLight(0xffefd2,2.1)
 scene.add(sun,sun.target)
 renderer.shadowMap.enabled=true;sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-23,right:23,bottom:-23,top:23,near:.1,far:105})
+Object.assign(sun.shadow.camera,{left:-34,right:34,bottom:-34,top:34,near:1,far:260})
 sun.shadow.camera.updateProjectionMatrix()
-sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00012;sun.shadow.normalBias=.014;sun.shadow.radius=1.8
+sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.06;sun.shadow.radius=2.4
 $('toast').hidden=false
 $('toast').textContent='Loading trekker?'
 const model=playerModel(scene)
-massif(scene).catch(error=>console.error(error))
+// Touch devices start on Low until a preset is chosen. Low also trims plants, trees and textures.
+const preset=Array.isArray(user.quality)&&[.65,.85,1,1.25].includes(user.quality[0])?user.quality:matchMedia('(pointer:coarse)').matches?[.65,false]:[1,true]
+const groundPixels=scale=>scale<1?512:1024
+await Promise.all([loadModels(),loadGround(groundPixels(preset[0]))]).catch(error=>{
+ $('toast').textContent='Could not load the trail scenery. Reload to retry.'
+ throw error
+})
+massif(scene,block,preset[0]<.8?2:1)
 const {obstacles,updateForest}=landscape(scene)
 const hero=await model.catch(error=>{
  $('toast').textContent='Could not load character_new.glb. Reload to retry.'
@@ -43,7 +50,7 @@ $('toast').hidden=true
 const placeRide=await transport(scene)
 const peaks=lookout(camera)
 const draw=graphics(renderer,scene,camera)
-const horizon=skyline(scene)
+const horizon=skyline(scene,renderer,sun)
 const effects=ambience(scene)
 const guide=trekker(scene).root
 guide.position.set(3.4,floor(3.4,5)+.02,-5)
@@ -192,10 +199,14 @@ function settings(){
  menu('Graphics','High and Epic enable soft shadows, bloom, volumetric fog and optional camera blur on HDR hardware.',[['Low',()=>quality(0.65,false)],['Medium',()=>quality(.85,false)],['High',()=>quality(1,true)],['Epic',()=>quality(1.25,true)],['Fog: '+(user.fog??'auto')+' (H)',()=>{toggleFog();settings()}],['Automatic fog',()=>{delete user.fog;persist();settings()}],['Motion blur '+(user.blur===false?'off':'on'),()=>{user.blur=user.blur===false;persist();settings()}],['Back',pause]])
 }
 function quality(scale,shadows){
- renderer.setPixelRatio(scale);renderer.shadowMap.enabled=shadows;resize()
+ applyQuality(scale,shadows)
  user.quality=[scale,shadows];persist()
 }
-if(Array.isArray(user.quality)&&[.65,.85,1,1.25].includes(user.quality[0]))quality(...user.quality)
+function applyQuality(scale,shadows){
+ renderer.setPixelRatio(scale);renderer.shadowMap.enabled=shadows;resize()
+ groundDetail(groundPixels(scale)).catch(error=>console.warn(error))
+}
+applyQuality(...preset)
 function pause(){if(visit)return atlas();menu('Trek paused','Use WASD or the arrow keys to walk. B opens rides. Press P for selfies. Move the mouse to look. Click the trail to capture the pointer. Press Esc to release it. V switches views. H toggles fog. Scroll to zoom in third person. Press M to see the route from Chhomrong. F enables assisted steering. Rest at the flags with R.',[[p.next===stops.length?'Explore base camp':'Resume',()=>{}],['Restart',reset],['Expedition map',atlas],['Journal',journal],['Rides',rides],['Pack / shop',pack],['Settings',settings]])}
 const photo=selfieMode(renderer.domElement,camera,hero,route)
 function exitPhoto(){
@@ -355,8 +366,8 @@ function render(){
   peaks.compose()
   const clear={w:0,night:false}
   scene.fog.density=fogDensity(.00023)
-  sun.intensity=2.35
-  horizon(camera.position,clear,p.time)
+  updateForest(camera.position.x,-camera.position.z,renderer.getPixelRatio())
+  horizon(camera.position,clear,p.time,c.clock)
   effects(p,camera.position,clear,0,true)
   draw(clear,p.time,true,false)
   return
@@ -366,7 +377,6 @@ function render(){
  hero.root.position.set(x,ride||photo.active?y+.1+lift:(walk.base??footing(x,s)), -s)
  placeRide(photo.active?0:ride,hero.root,p.distance/scale+(p.roam??0),rideSlope)
  updateForest(x,s,renderer.getPixelRatio())
- sun.target.position.copy(hero.root.position);sun.position.set(x-24,y+38,20-s)
  const fov=firstPerson?76+walk.fov:61
  if(!photo.active&&Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}
  if(photo.active)photo.compose()
@@ -407,10 +417,8 @@ function render(){
  $('status').innerHTML=weather[air.w]+' · '+Math.round(air.temp)+'°C · '+Math.floor(c.clock%24)+'h'+(risk?'<br><b>'+risk+'</b>':'')
  scene.fog.density=air.w===2||air.w===7?.015:.00024+air.w*.00017
  const woods=T.MathUtils.smoothstep(p.at,2650,4500)*(1-T.MathUtils.smoothstep(p.at,11900,14300))
- scene.fog.density=fogDensity(scene.fog.density+woods*.006)
- sun.intensity=air.night?.1:2.1-air.w*.21
- scene.background.setHex(air.night?0x1b2840:air.w>1?0xabbec6:0x83addd)
- horizon(hero.root.position,air,p.time,renderer.getPixelRatio())
+ scene.fog.density=fogDensity(scene.fog.density+woods*.0016)
+ horizon(hero.root.position,air,p.time,c.clock)
  const phase=ride===1?(p.distance/scale+(p.roam??0))*3.5/Math.PI:ride===2?stride*2:stride
  effects(p,hero.root.position,air,phase,photo.active||!panel.hidden,ride,travelSpeed)
  draw(air,p.time,photo.active||!panel.hidden,user.blur!==false)
@@ -420,6 +428,7 @@ document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>E</kbd> G
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now
  for(let left=dt;left>1e-8&&panel.hidden&&!peaks.active&&!photo.active;left-=1/90)update(Math.min(left,1/90))
+ wind.value+=dt
  updateSnow(peaks.active?0:air.w,dt)
  render();requestAnimationFrame(frame)
 }

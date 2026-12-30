@@ -1,5 +1,7 @@
 # Environment materials
 
+The environment now uses the ABC trail kit textures in public/trail/textures. The kit's README states no licence; confirm its terms before publishing. The Poly Haven sets below remain in public/pbr but the scenery no longer loads them.
+
 Five 1K CC0 sets from Poly Haven, stored locally in public/pbr.
 
 - [Rocky Trail](https://polyhaven.com/a/rocky_trail)
