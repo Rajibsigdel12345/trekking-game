@@ -56,10 +56,10 @@ function talk(){
 }
 let p=fresh(),yaw=aim(p,stops[0]),pitch=.105,zoom=4.45,stride=0,jog=false,energy=100,keys={},drag=false
 let walk=motion()
-let ride=0,rideSlope=0
+let ride=0,rideSlope=0,travelSpeed=0
 function setRide(i){
  walk=motion()
- ride=i;rideSlope=0
+ ride=i;rideSlope=0;travelSpeed=0
  p.ride=i
  hero.root.rotation.x=0
  hero.step(0,false)
@@ -317,6 +317,7 @@ function update(dt){
  const speed=ride?Math.min(15,pace*(sprint?mode.fast:mode.speed)*(1-air.w*.025)):pace*(sprint?6:jog?3.7:1.65)*(1+gear(0)*.045)*(1-air.w*.025)*(1-c.fatigue*.002-c.strain*.002)
  p.time+=dt
  energy=exploring||mode.freeSprint?Math.min(100,energy+dt*3):clamp(energy+dt*(sprint&&moving?-(mode.effort??1)*(6+user.food*.1+user.water*.1)*(1-rank(user)*.01):3),0,100-c.fatigue*.25-c.cold*.22-c.strain*.2)
+ travelSpeed=0
  const startX=p.x,startS=p.s
  if(!ride)hero.root.rotation.y=-steer(walk,dt,-hero.root.rotation.y,angle,moving?speed:0)
  if(ride?moving:walk.x||walk.s){
@@ -333,7 +334,8 @@ function update(dt){
     if(p.next===stops.length)complete()
     else {checkpoint();note(reached.name+' reached · R to rest · I for supplies')}
    }
-   if(ride)stride+=speed*dt*2.7
+   travelSpeed=Math.hypot(x-startX,s-startS)/dt
+   if(ride)stride+=travelSpeed*dt
   }else if(!ride)walk.x=walk.s=0
   if(ride){
    const turn=-angle-hero.root.rotation.y
@@ -343,7 +345,7 @@ function update(dt){
  if(ride)hero.ride(ride,p.distance/scale)
  else{
   gait(walk,dt,p,-hero.root.rotation.y,p.x-startX,p.s-startS,sprint,footing)
-  stride=walk.phase*Math.PI
+  stride=walk.phase
   hero.walk(walk)
  }
 }
@@ -409,7 +411,8 @@ function render(){
  sun.intensity=air.night?.1:2.1-air.w*.21
  scene.background.setHex(air.night?0x1b2840:air.w>1?0xabbec6:0x83addd)
  horizon(hero.root.position,air,p.time,renderer.getPixelRatio())
- effects(p,hero.root.position,air,stride,!panel.hidden)
+ const phase=ride===1?(p.distance/scale+(p.roam??0))*3.5/Math.PI:ride===2?stride*2:stride
+ effects(p,hero.root.position,air,phase,photo.active||!panel.hidden,ride,travelSpeed)
  draw(air,p.time,photo.active||!panel.hidden,user.blur!==false)
 }
 let last=performance.now()
