@@ -8,9 +8,10 @@ export function rank(user){
  return levels.filter(x=>user.xp>=x).length-1
 }
 export function locks(user,id){return routes[id]?[]:['Unavailable']}
-export function reward(user,id,run){
+export function reward(user,id,run,r=routes[id],clears=user.clears){
  if(user.history.some(h=>h.token===run.token))return
- const r=routes[id],n=user.clears[id]++
+ const n=clears[id]??0
+ clears[id]=n+1
  const xp=Math.round(r.xp*([1,.25][n]??0)),credits=Math.round(r.credits*(n?.4:1))
  user.xp+=xp;user.credits+=credits
  if(!n)user.reputation+=10

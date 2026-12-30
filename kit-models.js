@@ -8,7 +8,7 @@ export const base='/trail/'
 export const wind={value:0}
 const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b']
 const leaves=/branch|spray|frond|tuft|tussock|marigold|bb_/
-const snowy=/^(paving|rock|slate|roof_.*|wall_dry)$/
+const snowy=/^(paving|rock|slate|roof_.*|wall_dry|rock_pale|concrete|falls_cliff)$/
 const items={},shared={},wettable=[]
 
 // Weather snow settles on upward faces, as it does on the ground.
@@ -64,10 +64,11 @@ function tune(m){
 // Wet stone and roofs take a sheen in the rain.
 export function setWet(wet){for(const [m,dry] of wettable)m.roughness=wet?dry*.5:dry}
 
-export async function loadModels(){
+export {items as library}
+export async function loadModels(wanted=names){
  const loader=new GLTFLoader()
  loader.register(parser=>({name:'shared_materials',loadMaterial:i=>shared[parser.json.materials[i].name]??=parser.loadMaterial(i)}))
- await Promise.all(names.map(async name=>{
+ await Promise.all(wanted.map(async name=>{
   const {scene}=await loader.loadAsync(base+'models/'+name+'.glb'),parts=[]
   scene.updateMatrixWorld(true)
   scene.traverse(o=>{if(o.isMesh){tune(o.material);parts.push({geometry:o.geometry,material:o.material})}})

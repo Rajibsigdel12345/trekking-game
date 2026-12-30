@@ -41,3 +41,5 @@ article p small{letter-spacing:0;text-transform:none;color:#b9cacc}article:has(s
 #lookout button{margin:4px 10px;padding:7px 12px}
 
 [data-camp]{cursor:pointer}[data-camp]:is(:hover,:focus) text{fill:white;text-decoration:underline}[data-camp]:is(:hover,:focus) circle:first-child{fill:#ffffff44}
+
+button.trek{display:block;width:100%;text-align:left;padding:8px;overflow:hidden;font-size:15px}.trek img{float:left;width:92px;height:60px;object-fit:cover;border-radius:5px;margin-right:12px}.trek span{display:block;font-size:13px;font-weight:600;margin-top:5px}

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {point,nearest,bearing,route,camps} from './game.js'
+import {point,nearest,bearing,route,camps} from './classic.js'
 import features from './data/valley.json' with {type:'json'}
 import {matrix,instances,wind,board,foundation} from './kit-models.js'
 import {kitT,smooth} from './kit-ground.js'

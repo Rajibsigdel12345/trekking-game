@@ -144,7 +144,7 @@ export function graphics(renderer,scene,camera){
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     uniforms.inverseVP.value.copy(vp).invert()
     uniforms.seconds.value=time
-    uniforms.mist.value=scene.fog.density*.92
+    uniforms.mist.value=scene.userData.clearAir&&scene.fog.density<.005?0:scene.fog.density*.92
     uniforms.daylight.value=air.night?.16:1
     uniforms.samplesFog.value=scale>1?16:8
     const elapsed=time-last

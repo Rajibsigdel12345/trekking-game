@@ -8,7 +8,7 @@ import {boxMaterial,matrix,scenery,board} from './kit-models.js'
 import {terrainMaterial,surround,weights,along} from './kit-ground.js'
 import {street} from './kit-village.js'
 import * as T from 'three'
-import {route,point,nearest,clamp,camps,bearing,scale} from './game.js'
+import {route,point,nearest,clamp,camps,bearing,scale} from './classic.js'
 import {terrain} from './geography.js'
 
 // The mesh and IK sample identical triangles. Blend a narrow walking bench

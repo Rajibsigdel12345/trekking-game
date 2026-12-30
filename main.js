@@ -3,16 +3,14 @@ import {lookout} from './lookout.js'
 import {transport,modes} from './transport.js'
 import {selfieMode} from './selfie.js'
 import {graphics} from './graphics.js'
-import {massif,loadGround,groundDetail} from './kit-ground.js'
-import {loadModels,wind} from './kit-models.js'
+import {wind} from './kit-models.js'
 import {skyline} from './skyline.js'
 import {hud,atlasMap} from './hud.js'
 import {ambience,soundOn} from './ambience.js'
 import * as T from 'three'
 import {save,rank,ranks,reward} from './campaign.js'
-import {user,fresh,advance,nearest,stops,route,clamp,aim,scale,camps} from './game.js'
+import {user,fresh,advance,nearest,stops,route,clamp,aim,scale,camps,point as spot,kit,trek,treks,reach} from './game.js'
 import {motion,steer,gait} from './locomotion.js'
-import {landscape,floor,footing,block} from './world.js'
 import {trekker} from './character.js'
 import {playerModel} from './player-model.js'
 import {condition,tick,rest,weather,tiers,slots,price,purchase,cap} from './survival.js'
@@ -34,13 +32,15 @@ $('toast').textContent='Loading trekker?'
 const model=playerModel(scene)
 // Touch devices start on Low until a preset is chosen. Low also trims plants, trees and textures.
 const preset=Array.isArray(user.quality)&&[.65,.85,1,1.25].includes(user.quality[0])?user.quality:matchMedia('(pointer:coarse)').matches?[.65,false]:[1,true]
-const groundPixels=scale=>scale<1?512:1024
-await Promise.all([loadModels(),loadGround(groundPixels(preset[0]))]).catch(error=>{
+const area=await (kit?import('./kit-scene.js').then(m=>m.kitScene(scene,preset[0],text=>{$('toast').textContent=text})):import('./classic-scene.js').then(m=>m.classicScene(scene,preset[0]))).catch(error=>{
  $('toast').textContent='Could not load the trail scenery. Reload to retry.'
  throw error
 })
-massif(scene,block,preset[0]<.8?2:1)
-const {obstacles,updateForest}=landscape(scene)
+const {obstacles,floor,footing,updateForest}=area
+// The kit has no drifting mist in clear weather.
+scene.userData.clearAir=!!kit
+// Metres above the sea for a spot on the walking surface.
+const elevation=(s,y)=>kit?kit.elevation(s,y):route.start+scale*y
 const hero=await model.catch(error=>{
  $('toast').textContent='Could not load character_new.glb. Reload to retry.'
  throw error
@@ -48,18 +48,19 @@ const hero=await model.catch(error=>{
 $('toast').hidden=true
 
 const placeRide=await transport(scene)
-const peaks=lookout(camera)
+const peaks=lookout(camera,kit)
 const draw=graphics(renderer,scene,camera)
-const horizon=skyline(scene,renderer,sun)
+const horizon=skyline(scene,renderer,sun,kit)
 const effects=ambience(scene)
 const guide=trekker(scene).root
-guide.position.set(3.4,floor(3.4,5)+.02,-5)
+const host=kit?{x:spot(6).x+2.4,s:spot(6).s}:{x:3.4,s:5}
+guide.position.set(host.x,floor(host.x,host.s)+.02,-host.s)
 guide.rotation.y=Math.PI
 guide.children[0].material.color.setHex(0x228483)
 let assist=false
 function talk(){
- if(Math.hypot(p.x,p.s)>12){note('The guide is at Chhomrong');return}
- menu('Chhomrong','Follow the flags up the Modi Khola valley to Machhapuchhre Base Camp, then turn west for Annapurna Base Camp. Press M for the route, R to rest at a gate and I for supplies.',[['Follow trail with W',()=>{assist=true}],['Walk freely',()=>{assist=false}]])
+ if(Math.hypot(p.x-camps[0].x,p.s-camps[0].s)>12){note('The guide is at '+camps[0].name);return}
+ menu(camps[0].name,kit?kit.guide+' Press M for the route, R to rest at a stop and I for supplies.':'Follow the flags up the Modi Khola valley to Machhapuchhre Base Camp, then turn west for Annapurna Base Camp. Press M for the route, R to rest at a gate and I for supplies.',[['Follow trail with W',()=>{assist=true}],['Walk freely',()=>{assist=false}]])
 }
 let p=fresh(),yaw=aim(p,stops[0]),pitch=.105,zoom=4.45,stride=0,jog=false,energy=100,keys={},drag=false
 let walk=motion()
@@ -86,9 +87,13 @@ function viewMode(){
 }
 viewMode()
 let c=condition(route.start),air,exhausted=false
-const run=user.run
+const run=kit?user.kitRuns?.[trek]:user.run
+function keep(run){
+ if(!kit){if(run)user.run=run;else delete user.run;return}
+ user.kitRuns={...user.kitRuns,[trek]:run}
+}
 if(run&&Number.isInteger(run.next)&&run.next>=0&&run.next<stops.length&&Number.isFinite(run.at)&&run.at>=0&&run.at<=route.distanceMeters&&
- Number.isFinite(run.x)&&Number.isFinite(run.s)&&nearest(run.x,run.s,run.at).distance<=12&&
+ Number.isFinite(run.x)&&Number.isFinite(run.s)&&nearest(run.x,run.s,run.at).distance<=reach&&
  Object.keys(c).every(k=>Number.isFinite(run.c?.[k]))&&[run.distance,run.gain,run.time,run.energy].every(Number.isFinite)&&!user.history.some(h=>h.token===run.token)){
  p=run;c=run.c;energy=run.energy;yaw=aim(p,stops[p.next])
  if(Number.isInteger(run.ride)&&modes[run.ride])ride=run.ride
@@ -96,13 +101,13 @@ if(run&&Number.isInteger(run.next)&&run.next>=0&&run.next<stops.length&&Number.i
 hero.root.rotation.y=-yaw
 air=tick(c,0,route.start,0,0)
 function checkpoint(){
- if(!visit&&p.next<stops.length&&c.health>0)user.run={...p,c,energy}
+ if(!visit&&p.next<stops.length&&c.health>0)keep({...p,c,energy})
  persist()
 }
 onpagehide=checkpoint
 function camp(){
  if(!nearCamp()){note('Rest under the flags or at the village');return}
- rest(c,route.start+scale*floor(p.x,p.s));energy=100;c.water=100;checkpoint();note('Rested one hour · Water replenished at camp')
+ rest(c,elevation(p.s,floor(p.x,p.s)));energy=100;c.water=100;checkpoint();note('Rested one hour · Water replenished at camp')
 }
 function nearCamp(){return camps.some(t=>Math.hypot(t.x-p.x,t.s-p.s)<12)}
 function pack(){
@@ -147,8 +152,15 @@ function visitCamp(camp){
  air.w=0
  energy=100
  assist=false
- yaw=camp===route.finish?-1.17:aim(p,route.finish)
- pitch=camp===route.finish?-.18:.08
+ yaw=kit?aim(p,camp===route.finish?{at:camp.at+7}:route.finish):camp===route.finish?-1.17:aim(p,route.finish)
+ pitch=!kit&&camp===route.finish?-.18:.08
+ if(camp.view){
+  // Stand on the beach, facing the waterfall.
+  const [t,d]=camp.view.look
+  p.x+=camp.view.d
+  yaw=Math.atan2(spot(t-camp.s+camp.at).x+d-p.x,t-p.s)
+  pitch=-.02
+ }
  setRide(0)
  hero.root.rotation.y=-yaw
  panel.hidden=true
@@ -164,7 +176,8 @@ function returnFromVisit(){
 function atlas(){
  const buttons=[[visit?'Keep exploring':p.next===stops.length?'Explore base camp':'Resume',()=>{}]]
  if(visit)buttons.unshift([visit.p.next===stops.length?'Return to base camp':'Return to trek',returnFromVisit])
- else buttons.push(['Restart at Chhomrong',reset])
+ else buttons.push(['Restart at '+camps[0].name,reset])
+ buttons.push(['Choose a trek',chooseTrek])
  menu(route.name,atlasMap(p),buttons)
  for(const marker of article.querySelectorAll('[data-camp]')){
   marker.onclick=()=>visitCamp(camps[Number(marker.dataset.camp)])
@@ -177,15 +190,29 @@ function atlas(){
   }
  }
 }
+function chooseTrek(){
+ menu('Choose a trek','Each trek keeps its own progress. Gear, credits and XP are shared.',
+  Object.entries(treks).map(([id,t])=>[(id===trek?'Continue: ':'')+t.name,()=>{
+   if(id===trek)return
+   checkpoint();user.trek=id;persist()
+   location.href=location.pathname
+  }]).concat([['Back',()=>{}]]))
+ const cards=article.querySelectorAll('button')
+ Object.entries(treks).forEach(([id,t],i)=>{
+  cards[i].className='trek'
+  cards[i].insertAdjacentHTML('afterbegin','<img alt="" src="/trail/images/'+id+'.jpg">')
+  cards[i].insertAdjacentHTML('beforeend','<span>'+t.about+'</span>')
+ })
+}
 function journal(){
  menu(ranks[rank(user)],user.xp+' XP &middot; '+user.credits+' credits &middot; '+user.reputation+' reputation<br>'+user.history.slice(-12).reverse().map(h=>h.name+' &middot; '+h.meters+' m &middot; +'+h.xp+' XP').join('<br>'),[['Back',pause]])
 }
 function complete(){
  assist=false
- const h=reward(user,route.id,p)
+ const h=kit?reward(user,trek,p,route,user.kitClears??={}):reward(user,route.id,p)
  user.wear=user.wear.map((v,i)=>Math.max(0,v-(i===2&&route.id<8?0:6+route.id)))
- delete user.run;persist()
- menu('Trek complete',h.meters+' m walked &middot; '+h.gain+' m ascent<br>6 checkpoints &middot; '+h.seconds+' seconds<br>+'+h.xp+' XP &middot; +'+h.credits+' credits<br>'+ranks[rank(user)]+' &middot; '+user.xp+' XP',[['Explore base camp',()=>note('Free exploration - V for first person, G for peaks')],['Expedition map',atlas],['Mountain views',()=>peaks.key('KeyG')],['Replay',reset],['Journal',journal],['Gear shop',pack]])
+ keep();persist()
+ menu('Trek complete',h.meters+' m walked &middot; '+h.gain+' m ascent<br>'+(stops.length-1)+' checkpoints &middot; '+h.seconds+' seconds<br>+'+h.xp+' XP &middot; +'+h.credits+' credits<br>'+ranks[rank(user)]+' &middot; '+user.xp+' XP',[['Explore base camp',()=>note('Free exploration - V for first person, G for peaks')],['Expedition map',atlas],['Choose a trek',chooseTrek],['Mountain views',()=>peaks.key('KeyG')],['Replay',reset],['Journal',journal],['Gear shop',pack]])
 }
 function fogDensity(natural){
  return user.fog==='off'?0:user.fog==='on'?Math.max(.006,natural):natural
@@ -204,10 +231,10 @@ function quality(scale,shadows){
 }
 function applyQuality(scale,shadows){
  renderer.setPixelRatio(scale);renderer.shadowMap.enabled=shadows;resize()
- groundDetail(groundPixels(scale)).catch(error=>console.warn(error))
+ area.quality?.(scale)
 }
 applyQuality(...preset)
-function pause(){if(visit)return atlas();menu('Trek paused','Use WASD or the arrow keys to walk. B opens rides. Press P for selfies. Move the mouse to look. Click the trail to capture the pointer. Press Esc to release it. V switches views. H toggles fog. Scroll to zoom in third person. Press M to see the route from Chhomrong. F enables assisted steering. Rest at the flags with R.',[[p.next===stops.length?'Explore base camp':'Resume',()=>{}],['Restart',reset],['Expedition map',atlas],['Journal',journal],['Rides',rides],['Pack / shop',pack],['Settings',settings]])}
+function pause(){if(visit)return atlas();menu('Trek paused','Use WASD or the arrow keys to walk. B opens rides. Press P for selfies. Move the mouse to look. Click the trail to capture the pointer. Press Esc to release it. V switches views. H toggles fog. Scroll to zoom in third person. Press M to see the route from '+camps[0].name+'. N changes trek. F enables assisted steering. Rest at the flags with R.',[[p.next===stops.length?'Explore base camp':'Resume',()=>{}],['Restart',reset],['Expedition map',atlas],['Choose a trek',chooseTrek],['Journal',journal],['Rides',rides],['Pack / shop',pack],['Settings',settings]])}
 const photo=selfieMode(renderer.domElement,camera,hero,route)
 function exitPhoto(){
  photo.close();viewMode();if(ride)hero.ride(ride,p.distance/scale)
@@ -270,6 +297,7 @@ onkeydown=e=>{
  if(e.code==='KeyI')return pack()
  if(e.code==='KeyR')return camp()
  if(e.code==='KeyM')return atlas()
+ if(e.code==='KeyN')return chooseTrek()
  keys[e.code]=true
  if(e.code==='KeyC')jog=!jog
 }
@@ -300,14 +328,16 @@ canvas.onpointermove=e=>{
 }
 onwheel=e=>{if(panel.hidden&&!peaks.active&&!photo.active&&!firstPerson)zoom=clamp(zoom+e.deltaY*.004,.68,10)}
 function blocked(x,s,camera=false){
+ if(kit)return area.blocked(x,s,camera)
  return obstacles.some(o=>!(o.kit&&Math.hypot(p.x-o.x,p.s-o.s)<o.r)&&Math.abs(s-o.s)<6&&Math.hypot(x-o.x,s-o.s)<(camera&&o.crown?o.crown:o.r))
 }
 function update(dt){
- const forward=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))
+ let forward=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))
  const side=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
  const exploring=!!visit||p.next===stops.length
  if(!exploring&&assist&&forward>0&&!side){
-  const heading=aim(p,stops[p.next])
+  const detour=area.detour?.(p,dt),heading=detour?.heading??aim(p,stops[p.next])
+  if(detour?.stop)forward=0
   yaw+=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw))*Math.min(1,dt*10)
  }
  const angle=yaw+Math.atan2(side,forward),moving=!!(forward||side)
@@ -316,9 +346,9 @@ function update(dt){
  const mode=modes[ride]
  const sprint=(keys.ShiftLeft||keys.ShiftRight)&&(mode.freeSprint||!exhausted)
  const gear=i=>user.wear[i]>0?user.gear[i]:0
- if(!exploring)air=tick(c,dt,route.start+scale*floor(p.x,p.s),moving?ride?(sprint?3:1.6)*mode.effort:sprint?3:jog?2:1:0,gear(1))
+ if(!exploring)air=tick(c,dt,elevation(p.s,floor(p.x,p.s)),moving?ride?(sprint?3:1.6)*mode.effort:sprint?3:jog?2:1:0,gear(1))
  if(!c.health){
-  delete user.run;persist()
+  keep();persist()
   menu('Rescue','The team returned you to the village. Rest at checkpoints and use supplies from your pack.',[['Restart',reset]])
   return
  }
@@ -332,14 +362,15 @@ function update(dt){
  const startX=p.x,startS=p.s
  if(!ride)hero.root.rotation.y=-steer(walk,dt,-hero.root.rotation.y,angle,moving?speed:0)
  if(ride?moving:walk.x||walk.s){
-  const s=p.s+(ride?Math.cos(angle)*speed:walk.s)*dt
-  const x=p.x+(ride?Math.sin(angle)*speed:walk.x)*dt
+  let s=p.s+(ride?Math.cos(angle)*speed:walk.s)*dt
+  let x=p.x+(ride?Math.sin(angle)*speed:walk.x)*dt
+  if(kit)[x,s]=area.confine(p.x,p.s,x,s)
   const location=nearest(x,s,p.at)
   const center=visit?.camp??route.finish
-  const inBounds=exploring?Math.hypot(x-center.x,s-center.s)<=36:location.distance<=12
+  const inBounds=kit?true:exploring?Math.hypot(x-center.x,s-center.s)<=36:location.distance<=12
   if(inBounds&&!blocked(x,s)){
    if(ride)rideSlope+=(Math.atan(grade)-rideSlope)*Math.min(1,dt*7)
-   if(exploring){p.roam=(p.roam??0)+Math.hypot(x-p.x,s-p.s);p.x=x;p.s=s}
+   if(exploring){p.roam=(p.roam??0)+Math.hypot(x-p.x,s-p.s);p.x=x;p.s=s;if(kit)p.at=location.at}
    const reached=!exploring&&advance(p,x,s,location)
    if(reached){
     if(p.next===stops.length)complete()
@@ -411,20 +442,20 @@ function render(){
  const target=stops[Math.min(stops.length-1,p.next)],t=target.at
  $('title').textContent=route.name+(ride?' / '+modes[ride].name:'')
  $('objective').textContent=visit?visit.camp.name+' - M to return':p.next===stops.length?'Explore - T clear/snow - H fog':target.name+'  ·  '+Math.round(Math.max(Math.abs(t-p.at),scale*Math.hypot(target.x-x,target.s-s)))+' m'
- $('height').textContent=Math.round(route.start+scale*y).toLocaleString('en-US')+' m'
+ $('height').textContent=Math.round(elevation(s,y)).toLocaleString('en-US')+' m'
  $('trail').value=clamp(p.at/route.distanceMeters,0,1);hud(p,c,energy,yaw)
  const risk=c.strain>55?'Altitude · Rest at camp':c.cold>55?'Cold · Seek shelter':c.water<25?'Drink water · I':c.food<25?'Eat food · I':''
  $('status').innerHTML=weather[air.w]+' · '+Math.round(air.temp)+'°C · '+Math.floor(c.clock%24)+'h'+(risk?'<br><b>'+risk+'</b>':'')
  scene.fog.density=air.w===2||air.w===7?.015:.00024+air.w*.00017
- const woods=T.MathUtils.smoothstep(p.at,2650,4500)*(1-T.MathUtils.smoothstep(p.at,11900,14300))
+ const woods=kit?area.woods(p):T.MathUtils.smoothstep(p.at,2650,4500)*(1-T.MathUtils.smoothstep(p.at,11900,14300))
  scene.fog.density=fogDensity(scene.fog.density+woods*.0016)
  horizon(hero.root.position,air,p.time,c.clock)
  const phase=ride===1?(p.distance/scale+(p.roam??0))*3.5/Math.PI:ride===2?stride*2:stride
- effects(p,hero.root.position,air,phase,photo.active||!panel.hidden,ride,travelSpeed)
+ effects(p,hero.root.position,air,phase,photo.active||!panel.hidden,ride,travelSpeed,kit?area.river(p):0)
  draw(air,p.time,photo.active||!panel.hidden,user.blur!==false)
 }
 let last=performance.now()
-document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>E</kbd> Guide ')
+document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>E</kbd> Guide <kbd>N</kbd> Treks ')
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now
  for(let left=dt;left>1e-8&&panel.hidden&&!peaks.active&&!photo.active;left-=1/90)update(Math.min(left,1/90))

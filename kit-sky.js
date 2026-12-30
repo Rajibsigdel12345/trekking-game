@@ -25,7 +25,7 @@ const looks={
 const overcast=[0,.45,1,.3,1,1,1,1]
 export const sunDirection=new T.Vector3(0,1,0)
 
-export function kitSky(scene,renderer,sun){
+export function kitSky(scene,renderer,sun,{sunTurn=0,sunTurns={},deepSky=0}={}){
  const pmrem=new T.PMREMGenerator(renderer)
  const u={top:{value:new T.Color()},low:{value:new T.Color()},sunC:{value:new T.Color()},sunD:{value:sunDirection},cloud:{value:0},time:{value:0},bake:{value:0}}
  const dome=new T.Mesh(new T.SphereGeometry(1,32,24),new T.ShaderMaterial({
@@ -44,9 +44,10 @@ export function kitSky(scene,renderer,sun){
   }`
  }))
  dome.frustumCulled=false;dome.renderOrder=10;scene.add(dome)
- const parse=p=>({...p,sun:new T.Color(p.sun),top:new T.Color(p.top),low:new T.Color(p.low),fog:new T.Color(p.fog),
-  dir:new T.Vector3().setFromSphericalCoords(1,(90-p.el)*Math.PI/180,Math.PI-p.az*Math.PI/180)})
- const sets=Object.fromEntries(Object.entries(looks).map(([k,p])=>[k,parse(p)]))
+ // The north trail turns the sun for a good view and has a deeper blue sky.
+ const parse=(p,k)=>({...p,sun:new T.Color(p.sun),top:new T.Color(p.top).lerp(new T.Color('#0b3aa0'),deepSky*(k==='night'?0:k==='cloud'||k==='evening'?.3:1)),low:new T.Color(p.low),fog:new T.Color(p.fog),
+  dir:new T.Vector3().setFromSphericalCoords(1,(90-p.el)*Math.PI/180,Math.PI-(p.az-(sunTurns[k]??sunTurn))*Math.PI/180)})
+ const sets=Object.fromEntries(Object.entries(looks).map(([k,p])=>[k,parse(p,k)]))
  const mix=(a,b,k)=>{
   const o={}
   for(const f of ['sun','top','low','fog','dir'])o[f]=a[f].clone().lerp(b[f],k)

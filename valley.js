@@ -4,7 +4,7 @@ import {matrix,parts,foundation} from './kit-models.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
 import features from './data/valley.json' with {type:'json'}
-import {point,bearing,nearest,route,scale} from './game.js'
+import {point,bearing,nearest,route,scale} from './classic.js'
 
 const decks=new Map()
 const key=(x,s)=>Math.floor(x)+4096*Math.floor(s)

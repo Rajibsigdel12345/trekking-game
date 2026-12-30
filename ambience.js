@@ -1,6 +1,6 @@
 import {travelAudio} from './travel-audio.js'
 import * as T from 'three'
-let audio,wind,breeze,travel
+let audio,wind,breeze,river,travel
 export function soundOn(){
  if(!window.AudioContext)return
  if(audio){
@@ -21,6 +21,7 @@ export function soundOn(){
  }
  wind=noise(530)
  breeze=noise(1050,1.37)
+ river=noise(900,.7)
  travel=travelAudio(audio,buffer)
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden)audio.suspend()
@@ -34,7 +35,7 @@ export function ambience(scene){
  geo.setAttribute('position',new T.BufferAttribute(points,3))
  const rain=new T.Points(geo,new T.PointsMaterial({size:.065,color:0xffffff,transparent:true,opacity:.73}))
  scene.add(rain)
- return (p,hero,air,phase,paused,mode=0,speed=0)=>{
+ return (p,hero,air,phase,paused,mode=0,speed=0,water=0)=>{
   rain.visible=air.w>=4
   if(rain.visible){
    rain.position.copy(hero)
@@ -48,6 +49,7 @@ export function ambience(scene){
   const swell=.5+.29*Math.sin(t*.81)+.15*Math.sin(t*1.39+.7)+.06*Math.sin(t*2.53)
   const exposure=T.MathUtils.smoothstep(hero.y,75,230)
   wind.level.setTargetAtTime(paused?0:.027+air.w*.018,t,.25)
+  river.level.setTargetAtTime(paused?0:water*.5,t,.8)
   breeze.level.setTargetAtTime(paused?0:(.012+.05*swell)*(1+.45*exposure),t,.23)
   breeze.cutoff.setTargetAtTime(720+930*swell+250*exposure,t,.36)
   breeze.pan.setTargetAtTime(.38*Math.sin(.41*t)+.14*Math.sin(.73*t),t,.4)
