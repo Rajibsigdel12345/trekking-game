@@ -22,7 +22,9 @@ try{
      const p=point(at),q=point(at+8),a=Math.atan2(q.x-p.x,q.s-p.s)
      for(const d of [-11,-6,-3,-1,-.5,0,.5,1,3,6,11])heights.push(floor(p.x+d*Math.cos(a),p.s-d*Math.sin(a)).toFixed(4))
     }
-    const solid=obstacles.map(o=>[o.x.toFixed(4),o.s.toFixed(4),o.r,(o.crown??-1).toFixed(4),!!o.house].join())
+    const solid=obstacles.filter(o=>!o.kit).map(o=>[o.x.toFixed(4),o.s.toFixed(4),o.r,(o.crown??-1).toFixed(4),!!o.house].join())
+    // Added kit buildings must leave the whole path free.
+    window.addedClearance=Math.min(...obstacles.filter(o=>o.kit).map(o=>nearest(o.x,o.s).distance-o.r))
     return {heights:heights.length,heightsHash:await hash(heights),obstacles:solid.length,obstaclesHash:await hash(solid)}
    }`})
  })
@@ -32,5 +34,8 @@ try{
  console.log(state)
  if(process.argv.includes('--record'))await writeFile(file,JSON.stringify(state,null,1)+'\n')
  else assert.deepEqual(state,JSON.parse(await readFile(file,'utf8')))
+ const clearance=await page.evaluate(()=>window.addedClearance)
+ console.log('added buildings clear the path by',clearance.toFixed(2))
+ assert.ok(clearance>=2.3)
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

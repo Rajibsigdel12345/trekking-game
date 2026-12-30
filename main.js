@@ -300,7 +300,7 @@ canvas.onpointermove=e=>{
 }
 onwheel=e=>{if(panel.hidden&&!peaks.active&&!photo.active&&!firstPerson)zoom=clamp(zoom+e.deltaY*.004,.68,10)}
 function blocked(x,s,camera=false){
- return obstacles.some(o=>Math.abs(s-o.s)<6&&Math.hypot(x-o.x,s-o.s)<(camera&&o.crown?o.crown:o.r))
+ return obstacles.some(o=>!(o.kit&&Math.hypot(p.x-o.x,p.s-o.s)<o.r)&&Math.abs(s-o.s)<6&&Math.hypot(x-o.x,s-o.s)<(camera&&o.crown?o.crown:o.r))
 }
 function update(dt){
  const forward=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))

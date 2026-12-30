@@ -77,10 +77,10 @@ export function weights(x,y,s,ny,at,routeY,d){
  w[0]=forest;w[1]=smooth(200,168,t)+forest*smooth(.1,.5,n)*.5;w[2]=alpine*(1-camp*.62);w[3]=camp*.75+alpine*smooth(.05,.4,n2)*.5
  const rock=smooth(lerp(.64,.78,smooth(560,760,t)),.46,ny+n2*.16);w[4]=rock*1.6
  for(let i=0;i<4;i++)w[i]*=1-rock
- const snow=smooth(.02,.3,n+(t-985)*.0021+(y-routeY)*.006)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
+ const snow=smooth(.02,.3,n+.1+(t-985)*.0021+(y-routeY)*.006)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
  for(let i=0;i<5;i++)w[i]*=1-snow*.9
  let paved=0
- for(const c of camps)paved=Math.max(paved,smooth(6.5,4,Math.hypot(c.x-x,c.s-s)+n2*2))
+ for(const c of camps)if(c.at<17000)paved=Math.max(paved,smooth(6.5,4,Math.hypot(c.x-x,c.s-s)+n2*2))
  for(let i=0;i<8;i++)w[i]*=1-paved*.85
  w[6]+=paved*.85
  return w
@@ -127,6 +127,7 @@ export async function loadGround(px){
  massifLook.onBeforeCompile=s=>{
   s.uniforms.uRock={value:rock}
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uRock;').replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=mix(vec3(1.75,1.6,1.3),vec3(1.),smoothstep(.06,.26,diffuseColor.g));
    float gr=texture(uRock,vMapUv*52.).g*.55+texture(uRock,vMapUv.yx*173.).g*.45;
    diffuseColor.rgb*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,diffuseColor.g)*.75);`)
  }
@@ -150,16 +151,25 @@ export async function loadGround(px){
    w[7]+=powder*1.5;
    vec3 X=vec3(1.,0.,0.),B=vec3(0.,0.,-1.); vec3 Ts=an.x>an.z?vec3(0.,0.,1.):vec3(1.,0.,0.),Bs=vec3(0.,1.,0.);
    vec2 dx=dFdx(xz),dy=dFdy(xz),sx=dFdx(side),sy=dFdy(side); float steep=smoothstep(.78,.6,an.y);
+   float dist=length(vW-cameraPosition),wide=smoothstep(30.,130.,dist);
    for(int i=0;i<8;i++){ if(w[i]<.02) continue; float k=1./gS[i]; bool wall=(i<5)&&steep>.5;
     vec2 p=(wall?side:xz)*k, px_=(wall?sx:dx)*k, py_=(wall?sy:dy)*k;
     vec3 c=textureGrad(gCol,vec3(p,float(i)),px_,py_).rgb; vec3 c2=textureGrad(gCol,vec3(p*.21+.37,float(i)),px_*.21,py_*.21).rgb;
-    float l=dot(c,vec3(.33)); c=mix(c,c2*(.5+l/(dot(c2,vec3(.33))+.02)*.5),.4);
+    float l=dot(c,vec3(.33)); c=mix(c,c2*(.5+l/(dot(c2,vec3(.33))+.02)*.5),mix(.4,.85,wide));
+    // Far off, one average colour instead of a repeating tile.
+    c=mix(c,textureLod(gCol,vec3(p,float(i)),20.).rgb,wide*.8);
     vec3 n=textureGrad(gNor,vec3(p,float(i)),px_,py_).xyz*2.-1.;
     float a=w[i]*(.35+l*1.6); a*=a; tot+=a; cSum+=c*a; nSum+=((wall?Ts:X)*n.x+(wall?Bs:B)*n.y)*a; }
-   tot=max(tot,1e-4); float macro=.86+.28*texture(gCol,vec3(vW.xz*.013,4.)).g*2.; vec3 nearC=cSum/tot*macro*1.15; float dist=length(vW-cameraPosition);
+   tot=max(tot,1e-4); float macro=.86+.28*texture(gCol,vec3(vW.xz*.013,4.)).g*2.; vec3 nearC=cSum/tot*macro*1.15;
    vec2 fu=(vW.xz-gBox.xy)/gBox.z; vec3 farC=texture(gFar,vec2(fu.x,1.-fu.y)).rgb*(.75+.5*dot(nearC,vec3(.9)));
-   float path=w[5]+w[6]+w[7]; diffuseColor.rgb*=mix(nearC,farC,smoothstep(28.,120.,dist)*(1.-min(path+w[4]*.75,1.))*.85);
-   gN=nSum/tot*(1.-.6*smoothstep(40.,160.,dist));`)
+   farC*=mix(vec3(1.75,1.6,1.3),vec3(1.),smoothstep(.06,.26,farC.g));
+   float gr=texture(gCol,vec3(vW.xz/146.,4.)).g*.55+texture(gCol,vec3(vW.zx/44.,4.)).g*.45;
+   farC*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,farC.g)*.75);
+   // The far picture was painted for higher ground: keep its snow and scree off the low valley sides.
+   vec3 turf=nearC*vec3(.95,1.12,.72)*1.25;
+   farC=mix(farC,turf,max(smoothstep(.22,.45,farC.b)*(1.-smoothstep(300.,430.,vW.y)),.8*(1.-smoothstep(70.,190.,vW.y))));
+   float path=w[5]+w[6]+w[7]; diffuseColor.rgb*=mix(nearC,farC,smoothstep(28.,120.,dist)*(1.-min(path+w[4]*.75*(1.-.7*wide),1.))*.85);
+   gN=nSum/tot*(1.-.96*smoothstep(18.,85.,dist));`)
    .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(normalize(normalize(vN)+gN*1.15),0.)).xyz);')
  }
 }

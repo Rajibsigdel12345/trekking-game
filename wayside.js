@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {point,nearest,bearing,route,camps} from './game.js'
 import features from './data/valley.json' with {type:'json'}
-import {matrix,instances,wind} from './kit-models.js'
+import {matrix,instances,wind,board,foundation} from './kit-models.js'
 import {kitT,smooth} from './kit-ground.js'
 import {water} from './materials.js'
 import {riverCell} from './valley.js'
@@ -9,30 +9,56 @@ import {riverCell} from './valley.js'
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
 const stretch=320
-export function wayside(scene,ground,footing,box,objects){
+// Stone steps currently laid out, by unit cell, so feet can land on them.
+const steps=new Map(),stepKey=(x,s)=>Math.floor(x)+4096*Math.floor(s)
+export function stepHeight(x,s){
+ let h=-Infinity
+ for(const t of steps.get(stepKey(x,s))??[]){
+  const dx=x-t.x,ds=s-t.s
+  if(Math.abs(dx*t.cos-ds*t.sin)<t.w&&Math.abs(dx*t.sin+ds*t.cos)<t.d)h=Math.max(h,t.y)
+ }
+ return h
+}
+export function wayside(scene,ground,floorAt,solids){
+ let all
+ const known=()=>all??=solids()
  let seed=8129
  const rand=()=> (seed=seed*16807%2147483647)/2147483647
- const house=(x,s,m)=>objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<o.r+m)
+ const house=(x,s,m)=>known().some(o=>(o.house||o.kit)&&Math.hypot(o.x-x,o.s-s)<o.r+m)
  const camp=(x,s,m)=>camps.some(c=>Math.hypot(c.x-x,c.s-s)<m)
  const bridged=at=>features.bridges.some(([a,b])=>at>a-7&&at<b+7)
- const stepped=at=>at<196||features.stairs.some(([a,b])=>at>a-3&&at<b+3)||bridged(at)
  function plant(from,plants){
   let n=from*91+7
   const r=()=>{n|=0;n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
   const R=(a,b)=>a+(b-a)*r(),pick=a=>a[r()*a.length|0],lists={}
   const add=(k,m)=>(lists[k]??=[]).push(m)
   const spot=(at,d)=>{const p=point(at),a=bearing(point(at-6),point(at+6));return {x:p.x+d*Math.cos(a),s:p.s-d*Math.sin(a),a}}
-  // Laid slabs, flush with the ground the trekker walks on.
-  for(let at=from;at<from+stretch;at+=4.6){
-   const t=kitT(at)
-   if(stepped(at)||r()>(t<172?.96:t<780?.42:.16))continue
-   const {x,s,a}=spot(at,0),W=t<172?2.1:1.6
-   const pitch=Math.atan(ground(x+.5*Math.sin(a),s+.5*Math.cos(a))-ground(x-.5*Math.sin(a),s-.5*Math.cos(a)))
-   if(Math.abs(pitch)>.6)continue
+  // Level stone steps. Gentle ground gathers its climb into proper risers.
+  const riser=.15,laid=[]
+  let row=0
+  for(let at=from;at<from+stretch;at+=3.7){
+   const t=kitT(at),p=point(at),q=point(at+8),o=point(at-8),slope=Math.abs(q.h-o.h)/16
+   row++
+   // The last short flight above the bridge has its own slabs.
+   if(bridged(at)||at>1284&&at<1374)continue
+   const mapped=features.stairs.some(([a,b])=>at>=a&&at<=b)||at<192
+   const keep=t<172||mapped?1:t<780?slope>.045?.96:.62:slope>.045?.86:.34
+   if(r()>keep)continue
+   const {x,s,a}=spot(at,0),sin=Math.sin(a),cos=Math.cos(a)
+   const corner=Math.min(1,Math.max(.6,Math.hypot(q.x-o.x,q.s-o.s)*.56))
+   const W=(t<172?2.3:1.85)*corner,base=floorAt(x,s)
+   const y=slope*.46>riser?base+.03:Math.ceil(base/riser)*riser+.01
+   const top=y+(row%3)*.005,step={x,s,sin,cos,w:W/2,d:.25,y:top}
+   laid.push(step)
+   for(let u=Math.floor(x-1.3);u<=x+1.3;u++)for(let v=Math.floor(s-1.3);v<=s+1.3;v++){
+    const k=stepKey(u,v)
+    if(!steps.has(k))steps.set(k,new Set())
+    steps.get(k).add(step)
+   }
    let u=-W/2
    while(u<W/2-.15){
-    const w=Math.min(R(.45,.85),W/2-u+.05),q=u+w/2,X=x+q*Math.cos(a),S=s-q*Math.sin(a)
-    if(nearest(X,S).distance<1.3)add('slab_'+pick('abcd'),matrix(X,ground(X,S)-.045,S,-a+R(-.05,.05),w*.98,1,R(.47,.56),pitch,Math.atan(ground(X+.3*Math.cos(a),S-.3*Math.sin(a))-ground(X-.3*Math.cos(a),S+.3*Math.sin(a)))/.6*.5))
+    const w=Math.min(R(.45,.85),W/2-u+.05),m=u+w/2
+    add('slab_'+pick('abcd'),matrix(x+m*cos,top-.05*2.2,s-m*sin,-a+(r()<.5?Math.PI:0),w*.98,2.2,R(.48,.55)))
     u+=w
    }
   }
@@ -69,45 +95,17 @@ export function wayside(scene,ground,footing,box,objects){
   cover(plants*.3,'shrub',34,t=>t>770?0:(t<172?.5:1)*(1-smooth(660,770,t)*.8),2.8)
   const group=new T.Group()
   for(const [k,m] of Object.entries(lists))for(const mesh of instances(k,m,{shadow:/dry|edge|marigold/.test(k)}))group.add(mesh)
+  group.userData.steps=laid
   scene.add(group)
   return group
  }
  const patches=[]
  for(let from=0;from<route.distanceMeters;from+=stretch)patches.push({from,middle:point(from+stretch/2),group:null})
 
- // Painted trail arrows have transparent backgrounds so the rock stays visible.
- function marker(painted){
-  const canvas=document.createElement('canvas')
-  canvas.width=512;canvas.height=128
-  const ctx=canvas.getContext('2d')
-  if(!painted){
-   ctx.fillStyle='#215473';ctx.fillRect(0,0,512,128)
-   ctx.strokeStyle='#81a9af';ctx.strokeRect(6,6,500,116)
-  }
-  ctx.fillStyle='#fff4d8'
-  ctx.font='bold 72px sans-serif'
-  ctx.fillText('WAY TO ABC',22,90,382)
-  ctx.beginPath();ctx.moveTo(416,59);ctx.lineTo(455,14);ctx.lineTo(494,59);ctx.lineTo(466,59);ctx.lineTo(466,110);ctx.lineTo(444,110);ctx.lineTo(444,59);ctx.fill()
-  ctx.globalCompositeOperation='destination-out'
-  for(let i=0;i<3400;i++)ctx.fillRect(rand()*512,rand()*128,rand()*3,rand()*4)
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  return new T.MeshBasicMaterial({map,transparent:true,opacity:painted?.78:.96,depthWrite:false})
- }
- const blue=marker(false),chalk=marker(true)
- for(const at of [38,282,780,1550,2050,4170,5180,6800,8230,9710,11210,12620,14980,16600,18360,20050]){
-  const p=point(at),a=bearing(point(at-5),point(at+5))
-  const painted=at<1900||at===6800
-  const r=painted?0:1.39
-  const x=p.x+r*Math.cos(a),s=p.s-r*Math.sin(a),y=footing(x,s)
-  const sign=new T.Mesh(new T.PlaneGeometry(1.12,.28),painted?chalk:blue)
-  sign.rotation.set(painted?-Math.PI/2:0,-a,0,'YXZ')
-  if(!painted){
-   box('timber',x,y+.76,s,.072,1.58,.072,-a)
-   box('timber',x,y+1.4,s,1.15,.31,.11,-a)
-  }
-  sign.position.set(x-(painted?0:.061)*Math.sin(a),y+(painted?.016:1.4),-s+(painted?0:.061)*Math.cos(a))
-  scene.add(sign)
+ // Small kit boards point the way between the camps.
+ for(const at of [282,780,1550,2050,4170,5180,6800,8230,9710,11210,12620,14980,16600,18360,20050]){
+  const p=point(at),a=bearing(point(at-5),point(at+5)),x=p.x+2.15*Math.cos(a),s=p.s-2.15*Math.sin(a)
+  board(scene,'WAY TO ABC \u2191',((route.distanceMeters-at)/1000).toFixed(1)+' km',x,ground(x,s),s,-a,.42,'Annapurna trail')
  }
  let detail=0
  return (x,s,scale)=>{
@@ -124,7 +122,12 @@ export function wayside(scene,ground,footing,box,objects){
    else if(p.group&&d>reach+30){clear(p);p.group=null}
   }
  }
- function clear(p){scene.remove(p.group);for(const m of p.group.children)m.dispose()}
+ function clear(p){
+  for(const t of p.group.userData.steps)for(let u=Math.floor(t.x-1.3);u<=t.x+1.3;u++)for(let v=Math.floor(t.s-1.3);v<=t.s+1.3;v++){
+   const k=stepKey(u,v),cell=steps.get(k)
+   if(cell?.delete(t)&&!cell.size)steps.delete(k)
+  }
+  scene.remove(p.group);for(const m of p.group.children)m.dispose()}
 }
 
 // The kit's prayer flags: sagging cords with small cloths that move in the wind.
@@ -179,7 +182,7 @@ export function lodge(camp,k,angle,ground,box,objects,flags,put){
  const [name,wide,half]=camp.at>20000?['lodge_red',.68,5.7]:alpine?['lodge_blue',.74,5.5]:camp.at===0&&k<0?['house_a',.88,4]:['lodge_teal',.82,4]
  put(name,matrix(X,y+.06,S,turn,wide,1,1),900)
  // Stone footing where the ground falls away under the plinth.
- box('drystone',X,y-3.1,S,6.7,6,half*2,-angle)
+ foundation(ground,box,X,y-.1,S,6.7,half*2,-angle)
  const prop=(name,u,v,r=0)=>{const p=pos(-k*u,0,v);put(name,matrix(p.x,ground(p.x,-p.z),-p.z,turn+r),120)}
  if(k>0){prop('bench',4.35,-half*.5);prop('doko',4.3,half*.3)}
  else prop('firewood',4.3,half*.55,Math.PI/2)
@@ -240,7 +243,7 @@ export function cloudBanks(scene){
    const distance=mist.position.distanceTo(pos)
    mist.visible=enabled&&distance>20&&distance<350
    mist.material.color.copy(tint)
-   mist.material.opacity=T.MathUtils.smoothstep(distance,20,64)*(air.night?.09:.36+.04*air.w)
+   mist.material.opacity=T.MathUtils.smoothstep(distance,20,64)*(air.night?.06:.2+.05*air.w)
   }
  }
 }

@@ -1,7 +1,7 @@
 import mapped from './data/sites.json' with {type:'json'}
 const {sites}=mapped
 ﻿import {point,bearing} from './geography.js'
-import {matrix} from './kit-models.js'
+import {matrix,foundation} from './kit-models.js'
 
 export const landmarks=[
  [sites[541645987].at,'Chhomrong Gumba'],
@@ -15,10 +15,11 @@ export function buildLandmarks({ground,box,put,objects,sign}){
  for(const [at,name,subtitle] of landmarks){
   const p=point(at),a=bearing(point(at-16),point(at+16))
   const pos=(r,f)=>[p.x+r*Math.cos(a)+f*Math.sin(a),p.s-r*Math.sin(a)+f*Math.cos(a)]
-  const [x,s]=pos(2.4,-2),y=ground(x,s)
-  box('timber',x,y+.74,s,.12,1.55,.12,-a)
-  box('timber',x,y+1.48,s,2.8,.87,.12,-a)
-  sign({name,subtitle:subtitle||('KM '+(at/1000).toFixed(1))},a,x,y+1.48,-s)
+  const y=ground(...pos(2.4,-2))
+  // The memorial's board stands beside it; the others stand by the path.
+  const memorial=at===sites[5375601203].at,site=sites[5375601203]
+  const [x,s]=memorial?[site.x+2.6,site.s-2.2]:pos(2.5,-2)
+  sign(name.toUpperCase(),subtitle||('KM '+(at/1000).toFixed(1)),x,memorial?ground(x,s):Math.max(ground(x,s),ground(p.x,p.s)-.4),s,memorial?-Math.PI/2:-a,.62)
   if(at===1336||at===sites[5375601203].at)continue
   if(at===sites[541645987].at){
    // Move the full-size facade back from the mapped path.
@@ -44,13 +45,14 @@ export function buildLandmarks({ground,box,put,objects,sign}){
   const h=at===temple.at?Math.max(ground(cx,cs),y-.55):ground(cx,cs)
   objects.push({x:cx,s:cs,r:1.65})
   if(at===temple.at){
-   const foot=ground(cx,cs)-2,trail=point(at)
-   box('drystone',cx,(foot+h)/2,cs,3.3,h-foot,3.1,-a)
-   put('shrine',matrix(cx,h+.02,cs,Math.atan2(trail.x-cx,cs-trail.s),.56),700)
+   const trail=point(at)
+   const turn=Math.atan2(trail.x-cx,cs-trail.s)
+   foundation(ground,box,cx,h,cs,6.4,5.6,turn)
+   put('shrine',matrix(cx,h+.02,cs,turn,.94),700)
   }else{
    // The kit's rock overhang shelters the west side of the trail.
-   const [u,v]=pos(-2.1,1.5)
-   put('rock_overhang',matrix(u,Math.min(h,ground(u,v))-.7,v,-a+Math.PI,.62,.62,.62),500)
+   const [u,v]=pos(-1.5,1.5)
+   put('rock_overhang',matrix(u,Math.min(h,ground(u,v))-.7,v,-a+Math.PI,.85,.85,.95),500)
   }
  }
 }

@@ -6,7 +6,7 @@ import {snowfall} from './materials.js'
 
 export const base='/trail/'
 export const wind={value:0}
-const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b']
+const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b']
 const leaves=/branch|spray|frond|tuft|tussock|marigold|bb_/
 const snowy=/^(paving|rock|slate|roof_.*|wall_dry)$/
 const items={},shared={},wettable=[]
@@ -109,6 +109,45 @@ export function scenery(scene){
     mesh.visible=Math.hypot(center.x-x,center.z+s)-radius<reach
    }
   }
+ }
+}
+
+// A dry stone base from the plinth down past the lowest ground under its corners.
+export function foundation(ground,box,x,top,s,w,d,turn){
+ const c=Math.cos(turn),n=Math.sin(turn)
+ let low=ground(x,s)
+ for(const u of [-w/2,0,w/2])for(const v of [-d/2,0,d/2])low=Math.min(low,ground(x+u*c+v*n,s+u*n-v*c))
+ low=Math.min(low-.5,top-1)
+ box('drystone',x,(top+low)/2,s,w,top-low,d,turn)
+}
+
+// The kit's two-post board. Base Camp keeps the kit's own lettering; other
+// places get the same layout with their name.
+export function board(scene,title,below,x,y,s,turn,size,above='Namaste'){
+ let map
+ if(title!=='ANNAPURNA BASE CAMP'){
+  const c=document.createElement('canvas');c.width=1024;c.height=552
+  const g=c.getContext('2d')
+  g.fillStyle='#18231f';g.fillRect(0,0,1024,552)
+  g.strokeStyle='#d6b548';g.lineWidth=6;g.strokeRect(16,24,992,506)
+  g.textAlign='center'
+  const line=(text,px,at,colour,limit)=>{
+   g.save();g.translate(512,at);g.font='bold '+px+'px "Arial Narrow","Roboto Condensed",Arial,sans-serif';g.fillStyle=colour
+   // Tall, narrow capitals like the kit's lettering.
+   g.scale(Math.min(.72,limit/g.measureText(text).width),1);g.fillText(text,0,0);g.restore()
+  }
+  line(above,84,140,'#efe9da',860)
+  line(title,150,338,'#f2cd5c',930)
+  line(below,104,476,'#efe9da',860)
+  map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.flipY=false;map.anisotropy=4
+ }
+ for(const {geometry,material} of items.abc_sign){
+  let look=material
+  if(map&&material.name==='sign'){look=material.clone();look.map=map}
+  const mesh=new T.Mesh(geometry,look)
+  mesh.castShadow=mesh.receiveShadow=true
+  mesh.applyMatrix4(matrix(x,y+.75*size,s,turn,size))
+  scene.add(mesh)
  }
 }
 

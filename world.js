@@ -1,11 +1,12 @@
 import {heritage} from './heritage.js'
 import {chunks} from './chunks.js'
 import {buildLandmarks} from './landmarks.js'
-import {wayside,bunting,lodge,cascades} from './wayside.js'
+import {wayside,bunting,lodge,cascades,stepHeight} from './wayside.js'
 import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
-import {boxMaterial,matrix,scenery} from './kit-models.js'
-import {terrainMaterial,massif,surround,weights,along} from './kit-ground.js'
+import {boxMaterial,matrix,scenery,board} from './kit-models.js'
+import {terrainMaterial,surround,weights,along} from './kit-ground.js'
+import {street} from './kit-village.js'
 import * as T from 'three'
 import {route,point,nearest,clamp,camps,bearing,scale} from './game.js'
 import {terrain} from './geography.js'
@@ -14,25 +15,6 @@ import {terrain} from './geography.js'
 // into the DEM, retaining the valley sides and ridgelines further away.
 const heights=new Map()
 export const block=[-312,1504,-312,1888]
-function trailSign(scene,camp,angle,x,y,s){
- const canvas=document.createElement('canvas')
- canvas.width=768;canvas.height=224
- const ctx=canvas.getContext('2d')
- ctx.fillStyle='#16191b';ctx.fillRect(0,0,768,224)
- ctx.strokeStyle='#d9a82b';ctx.lineWidth=5;ctx.strokeRect(9,9,750,206)
- ctx.textAlign='center';ctx.fillStyle='#e9e4d6';ctx.font='bold 26px sans-serif'
- ctx.fillText('ANNAPURNA   /   NEPAL',384,53)
- ctx.fillStyle='#f2c12e';ctx.font='bold 55px sans-serif'
- ctx.fillText(camp.name.toUpperCase(),384,127,710)
- ctx.font='bold 36px sans-serif'
- ctx.fillText(camp.subtitle??(camp.h.toLocaleString('en-US')+' m'),384,184)
- const map=new T.CanvasTexture(canvas)
- map.colorSpace=T.SRGBColorSpace
- const sign=new T.Mesh(new T.PlaneGeometry(2.72,.8),new T.MeshStandardMaterial({map,roughness:.7}))
- sign.rotation.y=-angle
- sign.position.set(x-.16*Math.sin(angle),y,s+.16*Math.cos(angle))
- scene.add(sign)
-}
 function vertex(x,s){
  const key=x+4096*s
  if(!heights.has(key)){
@@ -63,8 +45,9 @@ export function ground(x,s){
  const b=vertex(i+1,j).y,c=vertex(i,j+1).y
  return u+v<=1?vertex(i,j).y*(1-u-v)+b*u+c*v:vertex(i+1,j+1).y*(u+v-1)+b*(1-v)+c*(1-u)
 }
-export const footing=(x,s)=>footingHeight(x,s,ground)
-export const floor=footing
+// Movement, altitude and saves use floor. Feet also land on the kit's stone steps.
+export const floor=(x,s)=>footingHeight(x,s,ground)
+export const footing=(x,s)=>Math.max(floor(x,s),stepHeight(x,s))
 export function landscape(scene){
  let seed=567+route.id
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
@@ -164,9 +147,8 @@ export function landscape(scene){
   const {x:cx,s:cs,at}=camp
   const angle=bearing(point(at-18),point(at+18))
   const dx=Math.cos(angle),ds=-Math.sin(angle)
-  const sx=cx+dx*3,ss=cs+ds*3,sy=ground(sx,ss)+(at===0?.95:0)
-  box('timber',sx,sy+1.82,ss,2.8,.87,.12,-angle)
-  trailSign(scene,camp,angle,sx,sy+1.82,-ss)
+  const size=at===0?.66:.8,off=at===0?3.1:3.2,sx=cx+dx*off-Math.sin(angle)*.55,ss=cs+ds*off-Math.cos(angle)*.55
+  board(scene,camp.name.toUpperCase(),camp.h.toLocaleString('en-US')+' m',sx,Math.max(ground(sx,ss),ground(cx,cs)-.5),ss,-angle,size)
   const top=Math.max(ground(cx,cs),ground(cx+3*dx,cs+3*ds),ground(cx-3*dx,cs-3*ds))+3.7
   for(const k of [-3,3]){
    const x=cx+k*dx,s=cs+k*ds,y=ground(x,s)
@@ -186,12 +168,12 @@ export function landscape(scene){
    }
   }
  }
- buildLandmarks({ground,box,put,objects,sign:(...args)=>trailSign(scene,...args)})
- flags.finish()
+ buildLandmarks({ground,box,put,objects,flags,sign:(...args)=>board(scene,...args)})
  village(ground,box,nearest,objects,put)
  trailWorks(scene,ground,box,put,rnd)
  cascades(scene,ground)
- const foliage=wayside(scene,ground,footing,box,objects)
+ const added=[]
+ const foliage=wayside(scene,ground,floor,()=>[...objects,...added])
  // Loose stones between the obstacles.
  for(let i=0;i<5200;i++){
   const p=point(rnd()*route.distanceMeters),x=p.x+rnd()*14-7,s=p.s+rnd()*14-7
@@ -199,7 +181,10 @@ export function landscape(scene){
   const w=.1+rnd()**2*.34
   stone(x,ground(x,s),s,w,w*.8,w*.9,rnd()*6,true)
  }
- heritage(ground,objects,put)
+ heritage(ground,objects,put,flags,box)
+ // Kit buildings that the game never had. They are solid, and stand clear of the path.
+ street({ground,box,put,flags,objects,added})
+ flags.finish()
  for(const [kind,list] of batch){
   const material=boxMaterial(kind),cells=new Map()
   for(const m of list){
@@ -214,6 +199,6 @@ export function landscape(scene){
   }
  }
  props.finish()
- const canopy=forest(scene,trees,ground,point,nearest,route.distanceMeters,(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9))
- return {obstacles:objects,updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
+ const canopy=forest(scene,trees,ground,point,nearest,route.distanceMeters,(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
+ return {obstacles:objects.concat(added),updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
 }

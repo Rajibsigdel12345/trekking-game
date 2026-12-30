@@ -22,7 +22,7 @@ The [vlog preview](https://www.youtube.com/watch?v=Omdf4okU8Ec) and Nepal 8th Wo
 
 ## Scenery
 
-The look comes from the ABC trail kit in public/trail (models, textures and mountain heights). kit-models.js loads and instances the models, kit-ground.js holds the ground material and mountains, kit-sky.js the sky, sun and haze. Walkable heights within 84 units of the route still come from the game's own elevation data. Low quality also reduces plants, tree distance and texture size, and is the default on touch devices until a preset is chosen.
+The look comes from the ABC trail kit in public/trail (models, textures and mountain heights). kit-models.js loads and instances the models, kit-village.js adds the kit's Chhomrong street, chorten and flag lines, kit-ground.js holds the ground material and mountains, kit-sky.js the sky, sun and haze. Walkable heights within 84 units of the route still come from the game's own elevation data. Low quality also reduces plants, tree distance and texture size, and is the default on touch devices until a preset is chosen.
 
 ## Verification
 

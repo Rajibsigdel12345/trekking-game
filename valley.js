@@ -1,6 +1,6 @@
 import mapped from './data/sites.json' with {type:'json'}
 import {water} from './materials.js'
-import {matrix,parts} from './kit-models.js'
+import {matrix,parts,foundation} from './kit-models.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
 import features from './data/valley.json' with {type:'json'}
@@ -102,7 +102,8 @@ export function trailWorks(scene,ground,box,put,rnd){
      const a=(split+side*w)/2
      // Kit slabs sit exactly on the walkable step.
      const wide=Math.abs(side*w-split)-.015,pick='abcd'[Math.floor(4*rnd())]
-     put('slab_'+pick,matrix(x+a*cos,y-.055*2.2,s-a*sin,-angle,wide,2.2,d*1.89),110)
+     // Elsewhere wayside.js draws level kit steps on these walkable decks.
+     if(tight)put('slab_'+pick,matrix(x+a*cos,y-.055*2.2,s-a*sin,-angle,wide,2.2,d*1.89),110)
     }
    }
   }
@@ -168,6 +169,6 @@ export function village(ground,box,nearest,objects,put){
   const kind=Math.floor(Math.abs(x*7+s*13))%5
   const [name,wide]=p.at>13000?['lodge_teal',.78]:kind<2?['house_a',.84]:kind<4?['house_b',1]:['house_c',.7]
   put(name,matrix(x,y+.05,s,turn,size*wide,size,size),p.distance>25?420:700)
-  box('drystone',x,y-2.9,s,7*size,5.6,6.6*size,turn)
+  foundation(ground,box,x,y-.1,s,7*size,6.6*size,turn)
  }
 }
