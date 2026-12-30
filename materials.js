@@ -87,8 +87,13 @@ export function terrainMaterial(){
     vec3 base=mix(grass,stone,max(cliff,smoothstep(4050.,4520.,band)));
     vec3 snow=texture2D(iceTex,uv*.17).rgb;
     float cover=smoothstep(4460.,5040.,band+350.*(n.y-.8));
-    cover*=smoothstep(.58,.9,n.y+detail*.71+ridge*.15-.20);
-    base=mix(base,(snow*.5+vec3(.39,.43,.5))*(.55+1.25*detail),cover);
+    float alpine=smoothstep(4750.,6300.,h);
+    float grooves=texture2D(stoneTex,vec2(p.x+p.z*.62,p.y*.31)*.039).g;
+    cover*=smoothstep(.52,.84,n.y+detail*.65+ridge*.24+grooves*.55-.27+.16*alpine);
+    base=mix(base,(snow*.5+vec3(.39,.43,.5))*(.78+1.42*detail),cover);
+    vec3 face=normalize(cross(dFdx(p),dFdy(p)));
+    float sunward=dot(normalize(mix(normalize(landNormal),face,.38)),normalize(vec3(-.86,.45,.3)));
+    base*=mix(vec3(1.),mix(vec3(.38,.54,.82),vec3(1.55,1.48,1.37),smoothstep(-.23,.64,sunward)),smoothstep(3900.,5100.,h));
     vec3 path=texture2D(pathTex,uv*.28).rgb;
     path=mix(path*.79,stone*1.35,smoothstep(2850.,3850.,band));
     float edge=trailDistance+.49*(soil.g-.23)+.15*sin(p.z*3.3+p.x);

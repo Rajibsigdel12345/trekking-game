@@ -11,6 +11,7 @@ try{
   await r.fulfill({response,body:await response.text()+`
   const {point}=await import('/geography.js')
   window.inspectTerrain=(at,angle,vertical)=>{
+   if(at<0){peaks.key(at===-1?"KeyG":"ArrowRight");render();return renderer.domElement.toDataURL("image/jpeg",.9)}
    Object.assign(p,point(at));walk=motion();yaw=angle??aim(p,route.finish);pitch=vertical
    hero.root.rotation.y=-yaw;air.w=0;air.night=false;hero.step()
    render()
@@ -19,9 +20,10 @@ try{
  })
  await page.goto('http://localhost:5173',{timeout:90000})
  await page.waitForFunction(()=>!!window.inspectTerrain,null,{timeout:90000})
- for(const args of [[0,null,.17],[335,null,.32],[1330,.98,.25],[7500,null,.17],[10850,-.54,-.45],[2025,null,.18],[14800,null,.03],[20700,-.96,-.14],[20850,-1.38,-.08]]){
+ for(const args of [[0,null,.17],[335,null,.32],[1330,.98,.25],[7500,null,.17],[10850,-.54,-.45],[2025,null,.18],[10810,1.43,.06],[13350,-.68,.04],[20510,-1,.08],[14800,null,.03],[20700,-.96,-.14],[20850,-1.38,-.08],[-1],[-2],[-3]]){
   const data=await page.evaluate(a=>window.inspectTerrain(...a),args)
   await writeFile('valley-'+args[0]+'.jpg',Buffer.from(data.split(',')[1],'base64'))
+  if(args[0]===-2)await page.screenshot({path:'sanctuary.jpg'})
   console.log(args[0])
  }
  if(errors.length)throw Error(errors.join(" "))

@@ -1,3 +1,4 @@
+import {buildLandmarks} from './landmarks.js'
 import {wayside,bunting,lodge,cascades} from './wayside.js'
 import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
@@ -20,7 +21,7 @@ function trailSign(scene,camp,angle,x,y,s){
  ctx.fillStyle='#fff9df';ctx.font='bold 55px sans-serif'
  ctx.fillText(camp.name.toUpperCase(),384,127,710)
  ctx.font='bold 36px sans-serif'
- ctx.fillText(camp.h.toLocaleString('en-US')+' m',384,184)
+ ctx.fillText(camp.subtitle??(camp.h.toLocaleString('en-US')+' m'),384,184)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace
  const sign=new T.Mesh(new T.PlaneGeometry(2.72,.8),new T.MeshBasicMaterial({map}))
@@ -181,6 +182,7 @@ export function landscape(scene){
    }
   }
  }
+ buildLandmarks({ground,box,add,boulder,objects,sign:(...args)=>trailSign(scene,...args)})
  flags.finish()
  village(ground,box,nearest,objects)
  const slab=trailWorks(scene,ground,add,box,timber,rnd)

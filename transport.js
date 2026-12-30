@@ -3,8 +3,8 @@ import * as T from 'three'
 export const modes=[
  {name:'On foot',lift:0},
  {name:'Horse',speed:4.6,fast:8.5,lift:.51,effort:.5},
- {name:'Bicycle',speed:5.7,fast:10,lift:.04,effort:1.1},
- {name:'Dirt bike',speed:8,fast:14,lift:.02,effort:.2}
+ {name:'Bicycle',speed:5.7,fast:10,lift:.04,effort:1.1,freeSprint:true},
+ {name:'Dirt bike',speed:8,fast:14,lift:.02,effort:.2,freeSprint:true}
 ]
 const V=(...a)=>new T.Vector3(...a)
 const ball=new T.SphereGeometry(1,20,14),cylinder=new T.CylinderGeometry(1,1,1,10)

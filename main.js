@@ -1,3 +1,4 @@
+import {lookout} from './lookout.js'
 import {transport,modes} from './transport.js'
 import {selfieMode} from './selfie.js'
 import {graphics} from './graphics.js'
@@ -39,6 +40,7 @@ const hero=await model.catch(error=>{
 $('toast').hidden=true
 await mountains
 const placeRide=transport(scene)
+const peaks=lookout(camera,()=>{if(p.next===stops.length)atlas()})
 const draw=graphics(renderer,scene,camera)
 const horizon=skyline(scene)
 const effects=ambience(scene)
@@ -134,7 +136,7 @@ function complete(){
  const h=reward(user,route.id,p)
  user.wear=user.wear.map((v,i)=>Math.max(0,v-(i===2&&route.id<8?0:6+route.id)))
  delete user.run;persist()
- menu('Trek complete',h.meters+' m walked &middot; '+h.gain+' m ascent<br>6 checkpoints &middot; '+h.seconds+' seconds<br>+'+h.xp+' XP &middot; +'+h.credits+' credits<br>'+ranks[rank(user)]+' &middot; '+user.xp+' XP',[['Expedition map',atlas],['Replay',reset],['Journal',journal],['Gear shop',pack]])
+ menu('Trek complete',h.meters+' m walked &middot; '+h.gain+' m ascent<br>6 checkpoints &middot; '+h.seconds+' seconds<br>+'+h.xp+' XP &middot; +'+h.credits+' credits<br>'+ranks[rank(user)]+' &middot; '+user.xp+' XP',[['Expedition map',atlas],['Mountain views',()=>peaks.key('KeyG')],['Replay',reset],['Journal',journal],['Gear shop',pack]])
 }
 function settings(){
  menu('Graphics','High and Epic enable soft shadows, bloom, volumetric fog and optional camera blur on HDR hardware.',[['Low',()=>quality(0.65,false)],['Medium',()=>quality(.85,false)],['High',()=>quality(1,true)],['Epic',()=>quality(1.25,true)],['Motion blur '+(user.blur===false?'off':'on'),()=>{user.blur=user.blur===false;persist();settings()}],['Back',pause]])
@@ -152,6 +154,15 @@ function exitPhoto(){
 $('capture').onclick=()=>photo.save(render)
 $('exitPhoto').onclick=exitPhoto
 onkeydown=e=>{
+ if(peaks.active||(!photo.active&&panel.hidden&&e.code==='KeyG')){
+  e.preventDefault()
+  if(!e.repeat){
+   keys={};drag=false
+   if(document.pointerLockElement)document.exitPointerLock()
+   peaks.key(e.code)
+  }
+  return
+ }
  if(panel.hidden&&e.code.startsWith('Arrow'))e.preventDefault()
  if(photo.active){
   e.preventDefault()
@@ -204,7 +215,7 @@ canvas.onpointerdown=e=>{
 }
 onpointerup=onpointercancel=()=>drag=false
 document.addEventListener('mousemove',e=>{
- if(photo.active||!panel.hidden||(!document.pointerLockElement&&e.target!==canvas))return
+ if(peaks.active||photo.active||!panel.hidden||(!document.pointerLockElement&&e.target!==canvas))return
  if(!e.movementX&&!e.movementY)return
  yaw+=e.movementX*.003
  pitch=clamp(pitch+e.movementY*.0026,firstPerson?-1.42:-.55,firstPerson?1.42:1.1)
@@ -214,7 +225,7 @@ canvas.onpointermove=e=>{
  yaw+=e.movementX*.005
  pitch=clamp(pitch+e.movementY*.004,firstPerson?-1.42:-.55,firstPerson?1.42:1.1)
 }
-onwheel=e=>{if(panel.hidden&&!photo.active&&!firstPerson)zoom=clamp(zoom+e.deltaY*.004,.68,10)}
+onwheel=e=>{if(panel.hidden&&!peaks.active&&!photo.active&&!firstPerson)zoom=clamp(zoom+e.deltaY*.004,.68,10)}
 function blocked(x,s,camera=false){
  return obstacles.some(o=>Math.abs(s-o.s)<6&&Math.hypot(x-o.x,s-o.s)<(camera&&o.crown?o.crown:o.r))
 }
@@ -228,8 +239,8 @@ function update(dt){
  const angle=yaw+Math.atan2(side,forward),moving=!!(forward||side)
  if(energy<1)exhausted=true
  if(energy>20)exhausted=false
- const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!exhausted
  const mode=modes[ride]
+ const sprint=(keys.ShiftLeft||keys.ShiftRight)&&(mode.freeSprint||!exhausted)
  const gear=i=>user.wear[i]>0?user.gear[i]:0
  air=tick(c,dt,route.start+scale*floor(p.x,p.s),moving?ride?(sprint?3:1.6)*mode.effort:sprint?3:jog?2:1:0,gear(1))
  if(!c.health){
@@ -242,7 +253,7 @@ function update(dt){
  const pace=1/(1+Math.max(0,grade)*(.65+load)+Math.max(0,-grade-.15)*.45)
  const speed=ride?Math.min(15,pace*(sprint?mode.fast:mode.speed)*(1-air.w*.025)):pace*(sprint?6:jog?3.7:1.65)*(1+gear(0)*.045)*(1-air.w*.025)*(1-c.fatigue*.002-c.strain*.002)
  p.time+=dt
- energy=clamp(energy+dt*(sprint&&moving?-(mode.effort??1)*(6+user.food*.1+user.water*.1)*(1-rank(user)*.01):3),0,100-c.fatigue*.25-c.cold*.22-c.strain*.2)
+ energy=mode.freeSprint?Math.min(100,energy+dt*3):clamp(energy+dt*(sprint&&moving?-(mode.effort??1)*(6+user.food*.1+user.water*.1)*(1-rank(user)*.01):3),0,100-c.fatigue*.25-c.cold*.22-c.strain*.2)
  const startX=p.x,startS=p.s
  if(!ride)hero.root.rotation.y=-steer(walk,dt,-hero.root.rotation.y,angle,moving?speed:0)
  if(ride?moving:walk.x||walk.s){
@@ -272,6 +283,16 @@ function update(dt){
 }
 const eyePosition=new T.Vector3()
 function render(){
+ if(peaks.active){
+  peaks.compose()
+  const clear={w:0,night:false}
+  scene.fog.density=.00023
+  sun.intensity=2.35
+  horizon(camera.position,clear,p.time)
+  effects(p,camera.position,clear,0,true)
+  draw(clear,p.time,true,false)
+  return
+ }
  const {x,s}=p,y=floor(x,s)
  const lift=photo.active?0:modes[ride].lift
  hero.root.position.set(x,ride||photo.active?y+.1+lift:(walk.base??footing(x,s)), -s)
@@ -316,7 +337,7 @@ function render(){
  $('trail').value=clamp(p.at/route.distanceMeters,0,1);hud(p,c,energy,yaw)
  const risk=c.strain>55?'Altitude · Rest at camp':c.cold>55?'Cold · Seek shelter':c.water<25?'Drink water · I':c.food<25?'Eat food · I':''
  $('status').innerHTML=weather[air.w]+' · '+Math.round(air.temp)+'°C · '+Math.floor(c.clock%24)+'h'+(risk?'<br><b>'+risk+'</b>':'')
- scene.fog.density=air.w===2||air.w===7?.015:.00038+air.w*.00019
+ scene.fog.density=air.w===2||air.w===7?.015:.00024+air.w*.00017
  const woods=T.MathUtils.smoothstep(p.at,2650,4500)*(1-T.MathUtils.smoothstep(p.at,11900,14300))
  scene.fog.density+=woods*.006
  sun.intensity=air.night?.1:2.1-air.w*.21
@@ -329,7 +350,7 @@ let last=performance.now()
 document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>E</kbd> Guide ')
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now
- for(let left=dt;left>1e-8&&panel.hidden&&!photo.active&&p.next<stops.length;left-=1/90)update(Math.min(left,1/90))
+ for(let left=dt;left>1e-8&&panel.hidden&&!peaks.active&&!photo.active&&p.next<stops.length;left-=1/90)update(Math.min(left,1/90))
  render();requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

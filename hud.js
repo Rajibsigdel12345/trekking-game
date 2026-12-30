@@ -1,3 +1,5 @@
+import {landmarks} from './landmarks.js'
+import {point} from './geography.js'
 ﻿import {user,route,stops,trail,camps,coordinates,aim} from './game.js'
 import {rank,levels} from './campaign.js'
 const el=id=>document.getElementById(id)
@@ -55,8 +57,13 @@ export function atlasMap(p){
  <path d="M423 54V22l-6 12m6-12 6 12M350 356h51.5" stroke="white" stroke-width="2" fill="none"/>
  <text x="418" y="17" fill="white">N</text><text x="362" y="348" fill="white">2 km</text>
  <polyline points="${line}" fill="none" stroke="#ffd47e" stroke-width="2.5" stroke-linejoin="round"/>
+ ${landmarks.map(([at],i)=>{
+  const t=point(at)
+  return '<g transform="translate('+x(t)+' '+y(t)+')"><circle r="8" fill="#fff3cb"/><text text-anchor="middle" y="4" fill="#183934">'+(i+1)+'</text></g>'
+ }).join('')}
  ${labels}<circle cx="${x(p)}" cy="${y(p)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
- Blue marks your position. Press F and hold W to follow the trail.<br>
+ <small>${landmarks.map(([,name,extra],i)=>(i+1)+' '+name+(extra?' / '+extra:'')).join(' &middot; ')}</small><br>
+ G opens mountain views. Blue marks your position. Press F and hold W to follow the trail.<br>
  <small>1:8 game scale &middot; Approximate elevations &middot; For play only<br>
  <a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors &middot; ODbL</a>
  &middot; <a style="color:inherit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen terrain &middot; USGS / NOAA</a></small>`

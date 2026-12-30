@@ -11,7 +11,7 @@ export function skyline(scene){
   fragmentShader:`varying vec3 d; uniform float light;
    void main(){
     vec3 dir=normalize(d);
-    vec3 col=mix(vec3(.91,.93,.94),vec3(.26,.49,.79),smoothstep(.02,.57,dir.y));
+    vec3 col=mix(vec3(.91,.93,.94),vec3(.085,.29,.62),smoothstep(.01,.52,dir.y));
     float r=distance(dir,normalize(vec3(.31,.315,-1.)));
     col+=vec3(1.,.8,.55)*(.5*exp(-r*13.)+1.-smoothstep(.019,.024,r));
     gl_FragColor=vec4(col*light,1.);
