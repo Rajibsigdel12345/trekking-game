@@ -1,3 +1,4 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 
 export const modes=[
@@ -79,52 +80,53 @@ function cycle(motor){
   if(!motor)crank.rotation.x=-distance*2.8
  }}
 }
-function horse(){
- const root=new T.Group(),coat=0x86452c,mane=0x261a18,leather=0x472717
- const body=joint(root,0,0,0),legs=[]
- oval(body,coat,0,1.095,.024,.316,.374,.79)
- oval(body,coat,0,1.115,.503,.328,.373,.37)
- oval(body,coat,0,1.12,-.444,.298,.366,.353)
- oval(body,coat,0,1.465,-.679,.202,.551,.274,-.52)
- oval(body,mane,0,1.58,-.5,.093,.484,.111,-.58)
- const head=joint(body,0,1.82,-.955)
- oval(head,coat,0,-.03,-.043,.16,.195,.237,-.23)
- oval(head,coat,0,-.157,-.207,.126,.276,.128,.77)
- oval(head,0x442b22,0,-.32,-.353,.122,.1,.119)
- for(const k of [-1,1]){
-  oval(head,mane,k*.089,.167,.015,.045,.119,.044,-.19)
-  oval(head,0x120e0a,k*.141,-.025,-.123,.022,.029,.03)
-  rod(head,leather,[k*.124,-.285,-.32],[k*.137,.06,.06],.019)
-  rod(body,leather,[k*.13,1.54,-1.26],[k*.225,1.55,-.524],.011)
-  for(const end of [-1,1]){
-   const thigh=joint(root,k*.171,1.16,end*.49)
-   oval(thigh,coat,0,-.204,0,.127,.342,.14)
-   const shin=joint(thigh,0,-.52,0)
-   oval(shin,coat,0,-.17,0,.069,.24,.073)
-   rod(shin,mane,[0,-.29,0],[0,-.57,0],.048)
-   oval(shin,rubber,0,-.576,-.019,.082,.075,.099)
-   legs.push({thigh,shin,phase:(k===1?Math.PI:0)+(end===1?1.55:0)})
-  }
+function horse(asset){
+ const root=asset,legs=[],head=joint(root,0,1.75,-.83),tail=joint(root,0,1.37,.77)
+ const hair=0x1b1615,leather=0x43281a
+ for(const mesh of [...root.children]){
+  if(!mesh.isMesh)continue
+  mesh.castShadow=mesh.receiveShadow=true
+  if(mesh.name.startsWith('leg')){
+   const rear=mesh.name.includes('Rear')
+   const pos=mesh.geometry.attributes.position
+   legs.push({rear,pos,rest:pos.array.slice(),phase:(mesh.name.endsWith('-1')?Math.PI:0)+(rear?Math.PI:0)})
+  }else if(mesh.name==='tail')tail.attach(mesh)
+  else if(/^(face|ear)/.test(mesh.name))head.attach(mesh)
  }
- const tail=oval(body,mane,0,.923,.878,.089,.493,.109,-.27)
- oval(body,0x3b535a,0,1.302,.024,.345,.161,.452)
- oval(body,leather,0,1.428,.03,.226,.064,.301)
- return {root,animate(d){
-  for(const {thigh,shin,phase} of legs){
-   const t=d*3.2+phase
-   thigh.rotation.x=.41*Math.sin(t)
-   shin.rotation.x=-.36*Math.max(0,Math.cos(t))
+ for(const k of [-1,1]){
+  oval(head,0x150e09,k*.131,-.035,-.154,.017,.016,.022)
+  oval(head,hair,k*.065,-.326,-.369,.014,.028,.018,.4)
+  rod(head,leather,[k*.133,.086,-.059],[k*.095,-.291,-.312],.009)
+  rod(root,leather,[k*.098,1.46,-1.145],[k*.164,1.665,-.281],.006)
+  oval(root,0x24494d,k*.268,1.304,.014,.042,.134,.276)
+  oval(root,leather,k*.292,1.29,-.068,.032,.132,.14)
+ }
+ oval(root,leather,0,1.48,.014,.244,.055,.31)
+ let last,phase=0,weight=0
+ return {root,animate(distance){
+  const delta=last==null?0:Math.abs(distance-last)
+  last=distance
+  if(delta<2)phase+=delta*3.5
+  weight+=((delta>.0001?1:0)-weight)*.25
+  for(const {pos,rest,phase:offset,rear} of legs){
+   const t=phase+offset,swing=Math.max(0,Math.sin(t))*weight
+   for(let i=0;i<pos.count;i++){
+    const y=rest[3*i+1],a=T.MathUtils.smoothstep(1.15-y,0,1.15)
+    pos.setY(i,y+.17*swing*a)
+    pos.setZ(i,rest[3*i+2]+.32*Math.cos(t)*weight*a+(rear?.074:-.095)*Math.sin(a*Math.PI)*swing)
+   }
+   pos.needsUpdate=true
   }
-  body.position.y=.025*Math.sin(d*6.4)
-  tail.rotation.z=.17*Math.sin(d*3.2)
-  head.rotation.x=.072*Math.sin(d*3.2)
+  tail.rotation.z=.135*Math.sin(phase)*weight
+  head.rotation.x=.037*Math.sin(phase*2)*weight
  }}
 }
-export function transport(scene){
+export async function transport(scene){
+ const asset=await new GLTFLoader().loadAsync('/trail-horse.glb')
  const models=[]
  return (index,hero,distance,grade)=>{
   if(index&&!models[index]){
-   const model=index===1?horse():cycle(index===3)
+   const model=index===1?horse(asset.scene):cycle(index===3)
    scene.add(model.root);models[index]=model
   }
   models.forEach(({root,animate},i)=>{

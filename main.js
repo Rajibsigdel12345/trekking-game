@@ -40,7 +40,7 @@ const hero=await model.catch(error=>{
 })
 $('toast').hidden=true
 
-const placeRide=transport(scene)
+const placeRide=await transport(scene)
 const peaks=lookout(camera)
 const draw=graphics(renderer,scene,camera)
 const horizon=skyline(scene)
@@ -327,7 +327,7 @@ function update(dt){
   const inBounds=exploring?Math.hypot(x-center.x,s-center.s)<=36:location.distance<=12
   if(inBounds&&!blocked(x,s)){
    if(ride)rideSlope+=(Math.atan(grade)-rideSlope)*Math.min(1,dt*7)
-   if(exploring){p.x=x;p.s=s}
+   if(exploring){p.roam=(p.roam??0)+Math.hypot(x-p.x,s-p.s);p.x=x;p.s=s}
    const reached=!exploring&&advance(p,x,s,location)
    if(reached){
     if(p.next===stops.length)complete()
@@ -362,7 +362,7 @@ function render(){
  const {x,s}=p,y=floor(x,s)
  const lift=photo.active?0:modes[ride].lift
  hero.root.position.set(x,ride||photo.active?y+.1+lift:(walk.base??footing(x,s)), -s)
- placeRide(photo.active?0:ride,hero.root,p.distance/scale,rideSlope)
+ placeRide(photo.active?0:ride,hero.root,p.distance/scale+(p.roam??0),rideSlope)
  updateForest(x,s,renderer.getPixelRatio())
  sun.target.position.copy(hero.root.position);sun.position.set(x-24,y+38,20-s)
  const fov=firstPerson?76+walk.fov:61

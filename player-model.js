@@ -66,8 +66,9 @@ export async function playerModel(scene){
   const bend=Math.acos(T.MathUtils.clamp((d*d-a*a-b*b)/(2*a*b),-1,1))
   const flex=Math.atan2(b*Math.sin(bend),a+b*Math.cos(bend))
   const x=-Math.atan2(reach,vertical)-flex,z=-Math.atan2(cross,down)
-  const upper=rotation(x,0,z,'ZXY').multiply(thighFrame)
-  const lower=rotation(x+bend,0,z,'ZXY').multiply(kneeFrame)
+  const seat=Math.abs(cross)>.25?Math.sign(cross)*.29:0
+  const upper=rotation(x,0,z-seat,'ZXY').multiply(thighFrame)
+  const lower=rotation(x+bend,0,z+seat,'ZXY').multiply(kneeFrame)
   thigh.quaternion.copy(upper)
   knee.quaternion.copy(upper.invert().multiply(lower))
   foot.quaternion.copy(lower.invert().multiply(rotation(-pitch,yaw,0,'YXZ')).multiply(footFrame))
@@ -102,12 +103,12 @@ export async function playerModel(scene){
    const phase=distance*2.8
    const drop=bike?.57-l.side*.15*Math.cos(phase):horse?.65:.55
    const reach=bike?.09+l.side*.15*Math.sin(phase):.145
-   leg(l,drop,reach,l.side*(horse?.23:.07))
+   leg(l,drop,reach,l.side*(horse?.324:.07))
    l.arm.rotateX(-.5)
    l.elbow.rotateX(horse?-.65:-.46)
-   if(!horse){
-    // Reach the grips in the parent's frame, independent of the bike heading.
-    const grip=root.localToWorld(new T.Vector3(l.side*.27,1.04-(bike?.04:.02),-.49))
+   {
+    // Reach the reins or grips in the parent's frame, independent of the bike heading.
+    const grip=root.localToWorld(horse?new T.Vector3(l.side*.164,1.155,-.281):new T.Vector3(l.side*.27,1.04-(bike?.04:.02),-.49))
     for(let i=0;i<4;i++)for(const joint of [l.elbow,l.arm]){
      const wrist=l.hand.getWorldPosition(new T.Vector3())
      const from=joint.parent.worldToLocal(wrist).sub(joint.position).normalize()

@@ -29,13 +29,13 @@ Updated graphics.js, main.js, materials.js, world.js, character.js and skyline.j
 
 High and Epic use a floating-point scene buffer where supported. They add a rippled planar river reflection within 85 m of the crossing, emissive window bloom, depth-based camera motion blur and 8 or 16 samples of volumetric fog. Esc > Settings toggles blur. Low and Medium bypass the floating-point effects and disable shadows.
 
-The production build and six Node tests passed. node graphics-test.mjs verified the village, river, shadow and reflection switches, and motion blur control using Chrome software rendering. The screenshots are preview.jpg and river-preview.jpg. No frame-rate measurement was made on the physical GPU. Blur uses camera reprojection and does not track independent object velocities. Occlusion comes from texture maps.
+The production build and six Node tests passed. node tests/graphics-test.mjs verified the village, river, shadow and reflection switches, and motion blur control using Chrome software rendering. The screenshots are preview.jpg and river-preview.jpg. No frame-rate measurement was made on the physical GPU. Blur uses camera reprojection and does not track independent object velocities. Occlusion comes from texture maps.
 
 ## Mouse look and character detail
 
 Added free mouse look, optional pointer lock, saved V camera toggle and closer third-person zoom. First person places the camera at eye level and hides the local character. Updated character.js and portrait.js with shaped faces, skin grain, clothing weave, straps and self-shadowing. The character is still stylized.
 
-The build and six logic tests passed. node camera-test.mjs checked mouse rotation, capture, first-person movement, menu isolation and saved perspective in Chrome. Screenshots include first-person.jpg and portrait.jpg.
+The build and six logic tests passed. node tests/camera-test.mjs checked mouse rotation, capture, first-person movement, menu isolation and saved perspective in Chrome. Screenshots include first-person.jpg and portrait.jpg.
 
 ## Forest, movement and selfie update
 

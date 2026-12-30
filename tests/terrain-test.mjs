@@ -1,5 +1,6 @@
 import {chromium} from 'playwright-core'
-import {writeFile} from 'node:fs/promises'
+import {mkdir,writeFile} from 'node:fs/promises'
+await mkdir('test-results',{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({viewport:{width:850,height:540}})
@@ -26,8 +27,8 @@ try{
    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('chorten.glb')),null,{timeout:10000})
   }
   const data=await page.evaluate(a=>window.inspectTerrain(...a),args)
-  await writeFile('valley-'+args[0]+'.jpg',Buffer.from(data.split(',')[1],'base64'))
-  if(args[0]===-2)await page.screenshot({path:'sanctuary.jpg'})
+  await writeFile('test-results/valley-'+args[0]+'.jpg',Buffer.from(data.split(',')[1],'base64'))
+  if(args[0]===-2)await page.screenshot({path:'test-results/sanctuary.jpg'})
   console.log(args[0])
  }
  if(errors.length)throw Error(errors.join(" "))

@@ -16,7 +16,7 @@ out geom;
 ~~~
 
 3. Run python build-region.py abc-osm.json abc83.tif abc84.tif. This overwrites processed data. Rebuild the illustrative memorial with sculta eval --scene -o public/chorten.glb assets/chorten.sculta. Sculta 0.6 CLI and MCP support GLB geometry and material colors. The runtime loads the CLI export on approach. No external service, UV photographs or Blender needed. The [MIT engine](https://github.com/wrong-nebula/sculta) permits commercial use. Other assets retain their own licences.
-4. Run npm test and npm run build, then npm run dev. With Chrome and localhost:5173 active run node traverse.mjs and node terrain-test.mjs. Review screenshots, network errors, route completion and renderer counters. The five render submissions measure CPU submission time, not sustained FPS or GPU memory.
+4. Run npm test and npm run build, then npm run dev. With Chrome and localhost:5173 active run node tests/traverse.mjs and node tests/terrain-test.mjs. Review screenshots, network errors, route completion and renderer counters. The five render submissions measure CPU submission time, not sustained FPS or GPU memory.
 
 ## Geography and limits
 
