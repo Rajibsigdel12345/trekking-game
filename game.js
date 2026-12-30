@@ -3,11 +3,12 @@ import * as classic from './geography.js'
 export {clamp,bearing} from './geography.js'
 export const user=read(globalThis.localStorage)
 
-// Three treks: the mapped route from Chhomrong and the trail kit's two walks.
+// Four treks: the mapped route from Chhomrong and the trail kit's three walks.
 export const treks={
  classic:{name:'Chhomrong to Annapurna Base Camp',about:'The full mapped route, 20.9 km'},
  south:{name:'Jhinu to Annapurna Base Camp',about:'Long bridge, Jhinu Danda and the stone staircase, 1.4 km'},
- north:{name:'Humkhola to North Annapurna Base Camp',about:'Phutphute Waterfall and Panchakunda Lake, 1.2 km'}
+ north:{name:'Humkhola to North Annapurna Base Camp',about:'Phutphute Waterfall and Panchakunda Lake, 1.2 km'},
+ tilicho:{name:'Khangsar to Tilicho Lake',about:'Tare Gumba, the cliff path, the landslide and the snow plateau, 1.2 km'}
 }
 const known=id=>typeof id==='string'&&Object.hasOwn(treks,id)
 const asked=globalThis.location&&new URLSearchParams(location.search).get('trail')

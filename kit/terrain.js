@@ -1,11 +1,11 @@
 // Ground shape and ground material for the trail.
 // The path runs along -z: t = distance along the trail in metres, world z = -t. d = metres to the side (right is +).
-// Everything that differs between trails lives in src/trails/. Call useTrail('south') or useTrail('north') before building.
+// Everything that differs between trails lives in src/trails/. Call useTrail('south'), useTrail('north') or useTrail('tilicho') before building.
 import * as THREE from 'three';
 import { clamp, smooth, lerp, spline, fbm, noise } from './util.js';
 export { smooth, fbm, noise };
 
-const TRAILS = { south: () => import('./trails/south.js'), north: () => import('./trails/north.js') };
+const TRAILS = { south: () => import('./trails/south.js'), north: () => import('./trails/north.js'), tilicho: () => import('./trails/tilicho.js') };
 export let trail = null, pathX, pathY, START, END, BRIDGES = [];
 export const pads = [];   // flat platforms for buildings: {x, z, w, l, y, rot}
 let HEIGHT, H16;
@@ -22,7 +22,7 @@ export function massif(x, z) {
   const n = HEIGHT.size, u = clamp((x - HEIGHT.x0) / HEIGHT.span * n - .5, 0, n - 1.001), v = clamp((z - HEIGHT.z0) / HEIGHT.span * n - .5, 0, n - 1.001);
   const i = u | 0, j = v | 0, a = u - i, b = v - j, k = (HEIGHT.max - HEIGHT.min) / 65535;
   const y = HEIGHT.min + k * lerp(lerp(H16[j * n + i], H16[j * n + i + 1], a), lerp(H16[(j + 1) * n + i], H16[(j + 1) * n + i + 1], a), b);
-  return y > 260 ? 260 + (y - 260) * 1.34 : y;   // summits stretched a little so they tower over the short trail
+  return y > 260 ? 260 + (y - 260) * (trail.stretch ?? 1.34) : y;   // summits stretched a little so they tower over the short trail
 }
 
 
@@ -31,7 +31,7 @@ export function rawHeight(x, z) {
   if (ad > 135) return massif(x, z);
   const r = Math.max(d - 1.15, 0), l = Math.max(-d - 1.2, 0);
   let y = r * T.rise(t) + .4 * (1 - Math.exp(-r * 1.8)) * T.kerb(t);
-  const gw = T.gorge(t), dep = base - T.riverY(t); y -= dep * smooth(0, gw, l); y += Math.max(l - gw - 9, 0) * T.farBank(t);
+  const gw = T.gorge(t), dep = T.dropAt ? T.dropAt(t) : base - T.riverY(t); y -= dep * smooth(0, gw, l); y += Math.max(l - gw - 9, 0) * T.farBank(t);
   const village = T.villageAt(t) * smooth(3, 7, ad);
   if (village > 0) { const q = y / 1.75, f = q - Math.floor(q); y = lerp(y, 1.75 * (Math.floor(q) + smooth(.74, 1, f)), village * smooth(22, 14, l)); }   // terraces
   const rough = smooth(1.2, 5, ad) * T.bumps(t) * (1 - village * .75);
@@ -57,7 +57,7 @@ async function layerArray(base, suffix, px, srgb, flat) {
   const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d', { willReadFrequently: true });
   const data = new Uint8Array(px * px * 4 * LAYERS.length);
   await Promise.all(LAYERS.map(async (n, i) => {
-    let img = null; if (n !== 'snow') img = await loadImage(`${base}textures/${n}${suffix}.jpg`);
+    let img = null; const file = trail.layers?.[n] ?? (n === 'snow' ? null : n); if (file) img = await loadImage(`${base}textures/${file}${suffix}.jpg`);
     if (img) g.drawImage(img, 0, 0, px, px); else { g.fillStyle = flat; g.fillRect(0, 0, px, px); }
     data.set(g.getImageData(0, 0, px, px).data, i * px * px * 4);
   }));
@@ -103,7 +103,7 @@ function weights(x, y, z, ny) {
   const w = [0, 0, 0, 0, 0, 0, 0, 0], c = T.cover({ t, d, ad, n, n2, dy: y - pathY(t) }), { forest, high, camp } = c;
   w[0] = forest; w[1] = c.grass + forest * smooth(.1, .5, n) * .5; w[2] = high * (1 - camp * .62); w[3] = camp * .75 + high * smooth(.05, .4, n2) * .5;
   const rock = Math.max(smooth(c.rockAt, .46, ny + n2 * .16), c.bare); w[4] = rock * 1.6; for (let i = 0; i < 4; i++) w[i] *= 1 - rock;
-  const snow = c.snow * smooth(.62, .8, ny) * smooth(1.0, 3.2, ad); w[7] = snow * 1.5; for (let i = 0; i < 5; i++) w[i] *= 1 - snow * .9;
+  const snow = c.snow * smooth(.62, .8, ny) * Math.max(smooth(1.0, 3.2, ad), c.snowPath || 0); w[7] = snow * 1.5; for (let i = 0; i < 5; i++) w[i] *= 1 - snow * .9;
   const core = smooth(1.25 + rd * 1.5, .75 + rd * 1.3, ad + n2 * .45) * c.path; for (let i = 0; i < 8; i++) w[i] *= 1 - core; w[5] += core * (1 - vill); w[6] += core * vill;
   for (const p of pads) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) + Math.abs(dz) > 20) continue; const c = Math.cos(p.rot), s = Math.sin(p.rot), k = smooth(1.6, .4, Math.max(Math.abs(dx * c - dz * s) - p.w / 2, Math.abs(dx * s + dz * c) - p.l / 2)) * (vill > .3 || p.paved ? 1 : .0); for (let i = 0; i < 8; i++) w[i] *= 1 - k; w[6] += k; }
   return w;
@@ -138,8 +138,9 @@ export async function massifMesh(base, step = 1) {
   mat.onBeforeCompile = s => {   // fine rock grain so the big faces stay sharp up close
     s.uniforms.uRock = { value: rock };
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRock;').replace('#include <map_fragment>', `#include <map_fragment>
-      float gr=texture(uRock,vMapUv*52.).g*.55+texture(uRock,vMapUv.yx*173.).g*.45; diffuseColor.rgb*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,diffuseColor.g)*.75);`);
+      float gr=texture(uRock,vMapUv*52.).g*.55+texture(uRock,vMapUv.yx*173.).g*.45; diffuseColor.rgb*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,diffuseColor.g)*.75);${trail.faceDetail ? `float g2=texture(uRock,vMapUv*vec2(150.,41.)).g*.5+texture(uRock,vMapUv*vec2(330.,97.)+.3).g*.5;diffuseColor.rgb*=1.+(g2*2.6-.95)*${trail.faceDetail.toFixed(2)}*vec3(1.,.95,.88);` : ''}`);
   };
+  mat.customProgramCacheKey = () => 'massif' + (trail.faceDetail || 0);
   return new THREE.Mesh(g, mat);
 }
 

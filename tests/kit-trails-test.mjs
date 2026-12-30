@@ -1,4 +1,4 @@
-// Walks both kit trails, the steps to Phutphute Waterfall and back, and the game's features on them.
+// Walks the three kit trails, the steps to Phutphute Waterfall and back, and the game's features on them.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=process.env.TREK_URL??'http://localhost:5173'
@@ -76,7 +76,7 @@ async function waterfall({page,ok,get}){
 async function features({page,get,click,ok,key},id){
  let s=await get()
  ok('starts at '+s.names[0],s.trek===id&&s.p.at<1)
- await key('e');ok('guide talks',(await get()).text.includes(id==='north'?'Phutphute':'Jhinu'));await click('Walk freely')
+ await key('e');ok('guide talks',(await get()).text.includes({north:'Phutphute',south:'Jhinu',tilicho:'Tare Gumba'}[id]));await click('Walk freely')
  await key('m');s=await get()
  for(let i=0;i<s.names.length;i++){
   await page.locator('[data-camp="'+i+'"] text').click({timeout:5000})
@@ -88,18 +88,35 @@ async function features({page,get,click,ok,key},id){
  await key('r');await key('g');await page.waitForTimeout(300)
  const spots=await page.evaluate(()=>[...document.querySelectorAll('#lookout span')].map(e=>[parseFloat(e.style.left)/innerWidth,parseFloat(e.style.top)/100]))
  ok('peak view labels '+JSON.stringify(spots),spots.length&&spots.every(([a,b])=>a>.05&&a<.95&&b>.05&&b<.85))
- if(process.env.SHOT)for(let i=0;i<(id==='north'?2:3);i++){await page.waitForTimeout(250);await page.screenshot({path:process.env.SHOT+'/'+id+'-peak'+i+'.png'});await key('ArrowRight')}
+ if(process.env.SHOT)for(let i=0;i<(id==='south'?3:2);i++){await page.waitForTimeout(250);await page.screenshot({path:process.env.SHOT+'/'+id+'-peak'+i+'.png'});await key('ArrowRight')}
  await key('g')
  await key('p');ok('selfie opens',(await get()).photo);await key('Escape')
  await key('v');ok('first person',(await get()).user.firstPerson);await key('v')
  await key('b');await click('Bicycle');ok('ride',(await get()).ride===2);await key('b');await click('On foot')
  await key('i');ok('pack',(await get()).text.includes('Trail pack'));await key('Escape')
 }
+async function tilicho({page,ok,get}){
+ const walk=async(from,to,step=4)=>{
+  let worst=0
+  for(let t=from;t<=to;t+=step){const r=await page.evaluate(t=>K.walkTo(K.path(t),t,20),t);assert.ok(r.left<.5,'stuck at '+t);worst=Math.max(worst,r.jump)}
+  return worst
+ }
+ await page.evaluate(()=>K.go(362))
+ let worst=await walk(366,398);let s=await get();const deck=await page.evaluate(s=>K.bridgeY(s),s.p.s)
+ ok('walks on the flag bridge deck',Math.abs(s.y-deck)<.01)
+ worst=Math.max(worst,await walk(402,584));ok('crosses the bridge, cliff path and culvert ('+worst.toFixed(3)+' m)',worst<.12)
+ // The railing and the rock wall keep the walker on the cliff path.
+ await page.evaluate(()=>{K.go(480);K.press(-Math.PI/2,4)});s=await get();ok('railing holds on the cliff path',s.side>=-1.01&&s.side<-.5)
+ await page.evaluate(()=>K.press(Math.PI/2,5));s=await get();ok('the cliff side holds too',s.side<=1.16&&s.side>.5)
+ await page.evaluate(()=>K.go(578));worst=await walk(582,1120);ok('walks the landslide, Base Camp and snow plateau to the terrace',worst<.12)
+ await page.evaluate(()=>K.press(0,8));s=await get();ok('stops at the terrace railing above the lake',s.p.s<=1123.41&&s.p.s>1122)
+}
 async function trek(id){
  const t=await open(id),{page,ok,get,click,key,errors}=t
  await features(t,id)
  if(process.env.SHOT){await key('m');await page.screenshot({path:process.env.SHOT+'/'+id+'-map.png'});await key('Escape');await key('n');await page.waitForTimeout(500);await page.screenshot({path:process.env.SHOT+'/'+id+'-treks.png'});await key('Escape')}
  if(id==='north')await waterfall(t)
+ else if(id==='tilicho')await tilicho(t)
  else{
   await page.evaluate(()=>K.go(-446));let r=await page.evaluate(()=>K.walkTo(K.path(-308),-308,120))
   ok('crosses the long Jhinu bridge',r.left<.5&&r.jump<.12)
@@ -122,4 +139,4 @@ async function trek(id){
  ok('menu switches to the Chhomrong trek and keeps XP',s.trek==='classic'&&s.names[0]==='Chhomrong'&&s.user.xp>0&&s.p.at===0)
  assert.deepEqual(errors,[]);await page.close()
 }
-try{await Promise.all(['north','south'].map(trek));console.log('Kit trail checks passed')}finally{await browser.close()}
+try{await Promise.all(['north','south','tilicho'].map(trek));console.log('Kit trail checks passed')}finally{await browser.close()}

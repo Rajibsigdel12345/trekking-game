@@ -11,6 +11,7 @@ import * as T from 'three'
 import {save,rank,ranks,reward} from './campaign.js'
 import {user,fresh,advance,nearest,stops,route,clamp,aim,scale,camps,point as spot,kit,trek,treks,reach} from './game.js'
 import {motion,steer,gait} from './locomotion.js'
+import {steady} from './steady.js'
 import {trekker} from './character.js'
 import {playerModel} from './player-model.js'
 import {condition,tick,rest,weather,tiers,slots,price,purchase,cap} from './survival.js'
@@ -64,6 +65,7 @@ function talk(){
 }
 let p=fresh(),yaw=aim(p,stops[0]),pitch=.105,zoom=4.45,stride=0,jog=false,energy=100,keys={},drag=false
 let walk=motion()
+const view=steady()
 let ride=0,rideSlope=0,travelSpeed=0
 function setRide(i){
  walk=motion()
@@ -331,16 +333,23 @@ function blocked(x,s,camera=false){
  if(kit)return area.blocked(x,s,camera)
  return obstacles.some(o=>!(o.kit&&Math.hypot(p.x-o.x,p.s-o.s)<o.r)&&Math.abs(s-o.s)<6&&Math.hypot(x-o.x,s-o.s)<(camera&&o.crown?o.crown:o.r))
 }
+const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
+let course=null,swing=0
 function update(dt){
+ view.settle(p,floor(p.x,p.s))
  let forward=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))
  const side=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
  const exploring=!!visit||p.next===stops.length
  if(!exploring&&assist&&forward>0&&!side){
   const detour=area.detour?.(p,dt),heading=detour?.heading??aim(p,stops[p.next])
   if(detour?.stop)forward=0
-  yaw+=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw))*Math.min(1,dt*10)
- }
- const angle=yaw+Math.atan2(side,forward),moving=!!(forward||side)
+  course??=yaw
+  course+=turn(heading-course)*Math.min(1,dt*10)
+  // The view comes round gently behind the walker, so corners do not swing it.
+  swing+=(turn(course-yaw)*20-swing*9)*dt
+  yaw+=swing*dt
+ }else{course=null;swing=0}
+ const angle=(course??yaw)+Math.atan2(side,forward),moving=!!(forward||side)
  if(energy<1)exhausted=true
  if(energy>20)exhausted=false
  const mode=modes[ride]
@@ -380,8 +389,7 @@ function update(dt){
    if(ride)stride+=travelSpeed*dt
   }else if(!ride)walk.x=walk.s=0
   if(ride){
-   const turn=-angle-hero.root.rotation.y
-   hero.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*11))
+   hero.root.rotation.y+=turn(-angle-hero.root.rotation.y)*(1-Math.exp(-dt*11))
   }
  }
  if(ride)hero.ride(ride,p.distance/scale)
@@ -390,6 +398,7 @@ function update(dt){
   stride=walk.phase
   hero.walk(walk)
  }
+ view.follow(p,floor(p.x,p.s),dt)
 }
 const eyePosition=new T.Vector3()
 function render(){
@@ -405,6 +414,8 @@ function render(){
  }
  const {x,s}=p,y=floor(x,s)
  const lift=photo.active?0:modes[ride].lift
+ view.settle(p,y)
+ const level=view.height+(ride?0:view.bob(walk))
  hero.root.position.set(x,ride||photo.active?y+.1+lift:(walk.base??footing(x,s)), -s)
  placeRide(photo.active?0:ride,hero.root,p.distance/scale+(p.roam??0),rideSlope)
  updateForest(x,s,renderer.getPixelRatio())
@@ -413,29 +424,34 @@ function render(){
  if(photo.active)photo.compose()
  else if(firstPerson){
   const sway=walk.sway
-  camera.position.set(x+sway*Math.cos(yaw),y+1.78+lift+walk.dip+.003*Math.sin(walk.time*1.9),-s+sway*Math.sin(yaw))
+  camera.position.set(x+sway*Math.cos(yaw),level+1.78+lift+.003*Math.sin(walk.time*1.9),-s+sway*Math.sin(yaw))
   if(!ride){
    // Stabilize the socket against the trail profile and keep look independent of banking.
    hero.eyes.getWorldPosition(eyePosition)
+   eyePosition.y=camera.position.y
    camera.position.lerp(eyePosition,.13)
   }
   camera.rotation.set(-pitch,-yaw,0,'YXZ')
+  view.rest()
  }else{
  const offset=clamp((zoom-.9)/3,0,1)
- const focus=new T.Vector3(x+.67*offset*Math.cos(yaw),y+1.75+lift+walk.dip*.45-.4*offset,-s+.67*offset*Math.sin(yaw))
+ const eye=level+1.75+lift-.4*offset,tilt=Math.sin(pitch),sin=Math.sin(yaw),cos=Math.cos(yaw)
  // Center the view when a switchback puts the shoulder against the bank.
- if(floor(focus.x,-focus.z)>y+.4){focus.x=x;focus.z=-s}
- camera.position.copy(focus).addScaledVector(new T.Vector3(-Math.sin(yaw),0,Math.cos(yaw)),.22)
- let rise=Math.sin(pitch)
- let r=.35
- for(;r<zoom;r+=.15){
-  const X=focus.x-r*Math.sin(yaw)*Math.cos(pitch),S=-focus.z-r*Math.cos(yaw)*Math.cos(pitch)
-  if(blocked(X,S,true))break
-  const slope=(floor(X,S)+.52-focus.y)/r
+ let shoulder=.67*offset
+ if(floor(x+shoulder*cos,s-shoulder*sin)>y+.4)shoulder=0
+ const X=x+shoulder*cos,S=s-shoulder*sin
+ let rise=tilt,length=.35
+ for(let r=.35;r<zoom;r+=.15){
+  const a=X-r*sin*Math.cos(pitch),b=S-r*cos*Math.cos(pitch)
+  if(blocked(a,b,true))break
+  const slope=(floor(a,b)+.52-eye)/r
   if(slope>1.3&&r>1.8)break
-  rise=Math.max(rise,Math.min(slope,1.2))
-  camera.position.set(X,focus.y+r*rise,-S)
+  rise=Math.max(rise,Math.min(slope,1.2));length=r
  }
+ const arm=view.arm({length,lift:rise-tilt,shoulder},!panel.hidden)
+ const focus=new T.Vector3(x+arm.shoulder*cos,eye,-s+arm.shoulder*sin)
+ const a=focus.x-arm.length*sin*Math.cos(pitch),b=-focus.z-arm.length*cos*Math.cos(pitch)
+ camera.position.set(a,Math.max(eye+arm.length*(tilt+arm.lift),floor(a,b)+.16),-b)
  camera.lookAt(focus)
  }
  camera.updateMatrixWorld()
@@ -457,7 +473,8 @@ function render(){
 let last=performance.now()
 document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>E</kbd> Guide <kbd>N</kbd> Treks ')
 function frame(now){
- const dt=Math.min(.1,(now-last)/1000);last=now
+ // The first frame can be stamped before the page finished loading.
+ const dt=clamp((now-last)/1000,0,.1);last=now
  for(let left=dt;left>1e-8&&panel.hidden&&!peaks.active&&!photo.active;left-=1/90)update(Math.min(left,1/90))
  wind.value+=dt
  updateSnow(peaks.active?0:air.w,dt)

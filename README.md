@@ -22,9 +22,11 @@ The [vlog preview](https://www.youtube.com/watch?v=Omdf4okU8Ec) and Nepal 8th Wo
 
 ## Scenery
 
-Three treks share the character, rides, survival, shop and XP. Press N or use the pause menu to choose; each keeps its own progress. Adding ?trail=classic, ?trail=south or ?trail=north to the address opens one directly.
+Four treks share the character, rides, survival, shop and XP. Press N or use the pause menu to choose; each keeps its own progress. Adding ?trail=classic, ?trail=south, ?trail=north or ?trail=tilicho to the address opens one directly.
 
-The Jhinu (south) and Humkhola (north) treks run the trail kit's own code, kept unchanged in kit/. kit-route.js presents a kit trail as a game route and kit-scene.js supplies its ground, walls and walking limits. On the north trek, stone steps on the right just before the flag bridge lead down to the beach at Phutphute Waterfall. node tests/kit-trails-test.mjs walks both trails, including those steps in both directions.
+The Jhinu (south), Humkhola (north) and Khangsar to Tilicho Lake (tilicho) treks run the trail kit's own code, kept unchanged in kit/. kit-route.js presents a kit trail as a game route and kit-scene.js supplies its ground, walls and walking limits. On the north trek, stone steps on the right just before the flag bridge lead down to the beach at Phutphute Waterfall. node tests/kit-trails-test.mjs walks all three trails, including those steps in both directions.
+
+steady.js eases the camera over steps, bumps and walls. node tests/steady-test.mjs walks every trek in both views and fails if the camera jerks more than the kit's own walker does.
 
 The look comes from the ABC trail kit in public/trail (models, textures and mountain heights). kit-models.js loads and instances the models, kit-village.js adds the kit's Chhomrong street, chorten and flag lines, kit-ground.js holds the ground material and mountains, kit-sky.js the sky, sun and haze. Walkable heights within 84 units of the route still come from the game's own elevation data. Low quality also reduces plants, tree distance and texture size, and is the default on touch devices until a preset is chosen.
 

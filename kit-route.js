@@ -5,7 +5,8 @@ import {clamp,bearing} from './geography.js'
 
 const plans={
  south:{id:1,xp:600,credits:120,guide:'Cross the long bridge to Jhinu Danda, then climb the stone staircase to Chhomrong. The path goes on past Bamboo and the Baraha shrine to Annapurna Base Camp.'},
- north:{id:2,xp:700,credits:150,guide:'Cross the dam bridge and climb through the forest. Before the flag bridge, stone steps on the right lead down to the beach at Phutphute Waterfall. Then go on to Panchakunda Lake and North Annapurna Base Camp.'}
+ north:{id:2,xp:700,credits:150,guide:'Cross the dam bridge and climb through the forest. Before the flag bridge, stone steps on the right lead down to the beach at Phutphute Waterfall. Then go on to Panchakunda Lake and North Annapurna Base Camp.'},
+ tilicho:{id:3,xp:800,credits:180,guide:'Pass the stupas and Tare Gumba to Shree Kharka, then cross the flag bridge. Keep to the wall on the cliff path and move steadily through the landslide area. Rest at Tilicho Base Camp before the climb to Tilicho Lake.'}
 }
 export async function kitRoute(id){
  const T=await useTrail(id),length=T.walkEnd-START,plan=plans[id]

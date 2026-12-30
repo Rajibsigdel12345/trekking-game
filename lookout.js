@@ -20,6 +20,10 @@ function kitViews({id,camps,ground}){
   const main=['Annapurna I',8091,1197,3189,1952]
   return [look(at('Panchakunda Lake'),'Panchakunda Lake',1.3,[main]),look(camps.at(-1),'North Annapurna Base Camp',1,[main])]
  }
+ if(id==='tilicho'){
+  const main=['Tilicho Peak',7134,-940,1860,1122]
+  return [look(camps.at(-1),'Tilicho Lake',1.2,[main]),look(at('Tilicho Base Camp'),'Tilicho Base Camp',1,[main])]
+ }
  const south=['Annapurna South',7219,-2147,616,1423],main=['Annapurna I',8091,-1811,3189,1859],fish=['Machhapuchhre',6993,2068,418,1179]
  return [look(at('Machhapuchhre Base Camp'),'Machhapuchhre Base Camp',.98,[fish]),look(camps.at(-1),'Annapurna South',1.1,[south]),look(camps.at(-1),'South face from Annapurna Base Camp',.95,[main])]
 }
