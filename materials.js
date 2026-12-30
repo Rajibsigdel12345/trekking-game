@@ -44,6 +44,13 @@ export function groundMesh(positions, colors, name, metres, strength) {
   return mesh
 }
 
+// Shared by both terrain grids and the raised stair treads.
+const snowfall={value:0}
+export function updateSnow(weather,dt){
+ const target=weather===7?1:weather===6?.82:0
+ snowfall.value+=(target-snowfall.value)*(1-Math.exp(-dt*(target?2.5:.13)))
+}
+
 // Continuous world-space rock, vegetation and snow masks across both DEM levels.
 export function terrainMaterial(){
  const material=new T.MeshStandardMaterial({roughness:.92})
@@ -51,6 +58,7 @@ export function terrainMaterial(){
   for(const [name,texture] of Object.entries({stoneTex:'rock_face_03',soilTex:'forest_ground_04',pathTex:'rocky_trail',iceTex:'snow_02'})){
    shader.uniforms[name]={value:maps(texture).map}
   }
+  shader.uniforms.snowfall=snowfall
   const vary='varying vec3 landPos,landNormal; varying float trailDistance;\n'
   shader.vertexShader=vary+'attribute float offsetTrail;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
@@ -59,6 +67,7 @@ export function terrainMaterial(){
    trailDistance=offsetTrail;
   `)
   shader.fragmentShader=vary+`
+   uniform float snowfall;
    uniform sampler2D stoneTex,soilTex,pathTex,iceTex;
    vec3 landscapeColor(){
     vec3 p=landPos;
@@ -98,7 +107,11 @@ export function terrainMaterial(){
     path=mix(path*.79,stone*1.35,smoothstep(2850.,3850.,band));
     float edge=trailDistance+.49*(soil.g-.23)+.15*sin(p.z*3.3+p.x);
     base*=.78+ridge*.68+.31*detail;
-    return mix(path,base,smoothstep(.58,1.24,edge));
+    float verge=smoothstep(.58,1.24,edge);
+    float settled=smoothstep(.36,.84,n.y+.22*(ridge-.2));
+    float depth=snowfall*settled*mix(.74,1.,verge);
+    vec3 powder=(snow*.48+vec3(.42,.47,.54))*(.84+.55*detail);
+    return mix(mix(path,base,verge),powder,depth);
    }
   `+shader.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb *= landscapeColor();')
  }
@@ -109,11 +122,13 @@ export function terrainMaterial(){
 export function paving(){
  const m=surface('rock_face_03',.45)
  m.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.uniforms.snowfall=snowfall
+  shader.fragmentShader='uniform float snowfall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    float value=dot(diffuseColor.rgb,vec3(.42));
    float moss=smoothstep(.31,.49,max(abs(vMapUv.x-.5),abs(vMapUv.y-.5)));
    diffuseColor.rgb=mix(vec3(.78,.86,.9)*(.036+value),vec3(.12,.19,.035)*(.34+value),moss*smoothstep(.065,.21,value));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.73,.81)*(.8+value),snowfall*(.7+.23*moss));
   `)
  }
  return m

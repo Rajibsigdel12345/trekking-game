@@ -26,7 +26,7 @@ export function hud(p,c,energy,yaw){
  for(const t of trail)m.lineTo(x(t.x),y(t.s))
  m.strokeStyle='#12191b';m.lineWidth=9;m.stroke()
  m.strokeStyle='#ffe593';m.lineWidth=4;m.stroke()
- if(p.next<stops.length){
+ if(!p.visiting&&p.next<stops.length){
   m.save();m.translate(140,140);m.rotate(aim(p,stops[p.next]))
   m.beginPath();m.moveTo(-9,-106);m.lineTo(0,-117);m.lineTo(9,-106)
   m.strokeStyle='#5effbd';m.lineWidth=5;m.stroke();m.restore()
@@ -46,8 +46,8 @@ export function atlasMap(p){
   const color=i<=p.next?'#65e5ba':'#ffd47e'
   const tx=left?x(t)-10:x(t)+11
   const label=i===6?'Machhapuchhre<tspan x="'+tx+'" dy="15">Base Camp &middot; '+t.h+' m</tspan>':t.name+' &middot; '+t.h+' m'
-  return `<circle cx="${x(t)}" cy="${y(t)}" r="4" fill="${color}"/>
-  <text x="${tx}" y="${y(t)+4}" text-anchor="${left?'end':'start'}" fill="${color}">${label}</text>`
+  return `<g data-camp="${i}" role="button" tabindex="0" aria-label="Visit ${t.name}"><circle cx="${x(t)}" cy="${y(t)}" r="11" fill="transparent"/><circle cx="${x(t)}" cy="${y(t)}" r="4" fill="${color}"/>
+  <text x="${tx}" y="${y(t)+4}" text-anchor="${left?'end':'start'}" fill="${color}">${label}</text></g>`
  }).join('')
  const progress=(p.at/1000).toFixed(1)
  return `<b>NEPAL &nbsp; / &nbsp; ANNAPURNA SANCTUARY</b><br>${progress} of ${(route.distanceMeters/1000).toFixed(1)} km &middot; ${coordinates(p)}
@@ -61,9 +61,9 @@ export function atlasMap(p){
   const t=point(at)
   return '<g transform="translate('+x(t)+' '+y(t)+')"><circle r="8" fill="#fff3cb"/><text text-anchor="middle" y="4" fill="#183934">'+(i+1)+'</text></g>'
  }).join('')}
- ${labels}<circle cx="${x(p)}" cy="${y(p)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
+ ${labels}<circle pointer-events="none" cx="${x(p)}" cy="${y(p)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
  <small>${landmarks.map(([,name,extra],i)=>(i+1)+' '+name+(extra?' / '+extra:'')).join(' &middot; ')}</small><br>
- G opens mountain views. Blue marks your position. Press F and hold W to follow the trail.<br>
+ Select a camp name or marker to explore it. Your trek stays paused. Blue marks your position.<br>
  <small>1:8 game scale &middot; Approximate elevations &middot; For play only<br>
  <a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors &middot; ODbL</a>
  &middot; <a style="color:inherit" href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen terrain &middot; USGS / NOAA</a></small>`

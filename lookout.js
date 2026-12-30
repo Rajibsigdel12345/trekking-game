@@ -7,7 +7,7 @@ const views=[
  {camp:7,title:'Annapurna Sanctuary',yaw:-1.17,tilt:.22,width:1.52,peaks:[['Annapurna South',7219,-144,1384],['Annapurna I',8091,112,2464]]},
  {camp:7,title:'South face from Annapurna Base Camp',yaw:-.62,tilt:.31,width:.95,peaks:[['Annapurna I',8091,112,2464]]}
 ]
-export function lookout(camera,onExit){
+export function lookout(camera){
  const panel=document.createElement('div')
  panel.id='lookout'
  panel.hidden=true
@@ -17,7 +17,7 @@ export function lookout(camera,onExit){
   index=i
   panel.hidden=i<0
   document.body.classList.toggle('shooting',i>=0)
-  if(i<0)return onExit()
+  if(i<0)return
   const view=views[i]
   panel.innerHTML=view.peaks.map(([name,h])=>'<span>'+name+' &middot; '+h+' m</span>').join('')+
    '<div><button aria-label="Previous view">&larr;</button>'+view.title+'<button aria-label="Next view">&rarr;</button><button>Exit (G)</button></div>'

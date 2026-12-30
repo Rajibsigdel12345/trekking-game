@@ -260,11 +260,11 @@ export function cloudBanks(scene){
    scene.add(mist);banks.push({mist,x})
   }
  }
- return (pos,air,time)=>{
+ return (pos,air,time,enabled)=>{
   for(const {mist,x} of banks){
    mist.position.x=x+6*Math.sin(time*.033+x)
    const distance=mist.position.distanceTo(pos)
-   mist.visible=distance>20&&distance<350
+   mist.visible=enabled&&distance>20&&distance<350
    mist.material.opacity=T.MathUtils.smoothstep(distance,20,64)*(air.night?.09:.36+.04*air.w)
   }
  }

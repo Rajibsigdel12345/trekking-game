@@ -26,7 +26,7 @@ export function skyline(scene){
  const birds=flock(scene),clouds=cloudBanks(scene)
  return (pos,air,time)=>{
   birds(pos,time,air.night)
-  clouds(pos,air,time)
+  clouds(pos,air,time,scene.fog.density>0)
   group.position.set(pos.x,pos.y,pos.z)
   sky.material.uniforms.light.value=air.night?.22:1-air.w*.055
  }

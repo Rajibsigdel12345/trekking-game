@@ -39,3 +39,5 @@ article p small{letter-spacing:0;text-transform:none;color:#b9cacc}article:has(s
 #lookout span:after{content:"";display:block;margin:5px auto;width:1px;height:3vh;background:white}
 #lookout div{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;background:#0b2035cb;border-radius:14px;padding:6px;font-weight:bold}
 #lookout button{margin:4px 10px;padding:7px 12px}
+
+[data-camp]{cursor:pointer}[data-camp]:is(:hover,:focus) text{fill:white;text-decoration:underline}[data-camp]:is(:hover,:focus) circle:first-child{fill:#ffffff44}
