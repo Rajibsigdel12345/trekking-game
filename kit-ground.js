@@ -60,7 +60,8 @@ const layers=['forest_floor','grass','meadow','moraine','rock','dirt','paving','
 export function weights(x,y,s,ny,at,routeY,d){
  const t=kitT(at),z=-s,n=fbm(x*.07+5,z*.07,4),n2=fbm(x*.45,z*.45,3),w=[0,0,0,0,0,0,0,0]
  const [forest,,bare]=cover(x,s),alpine=smooth(3000,3500,datum+y*scale),grass=Math.max(0,1-forest-bare)
- w[0]=forest;w[1]=grass*(1-alpine)+forest*smooth(.1,.5,n)*.5;w[2]=grass*alpine;w[3]=bare*.9+alpine*smooth(.05,.4,n2)*.5
+ w[0]=forest;// Undergrowth keeps the wet valley floor green above Chhomrong.
+ w[1]=grass*(1-alpine)+forest*(at>1500?.25+.5*smooth(-.2,.4,n):.5*smooth(.1,.5,n));w[2]=grass*alpine;w[3]=bare*.9+alpine*smooth(.05,.4,n2)*.5
  const rock=smooth(lerp(.64,.78,alpine),.46,ny+n2*.16)*(1-forest*.6);w[4]=rock*1.6
  for(let i=0;i<4;i++)w[i]*=1-rock
  const snow=smooth(.02,.3,n+.1+(t-985)*.0021+(y-routeY)*.003)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
@@ -151,13 +152,18 @@ export async function loadGround(px){
     vec3 n=dist>85.?vec3(0.,0.,1.):textureGrad(gNor,vec3(p,float(i)),px_,py_).xyz*2.-1.;
     float a=w[i]*(.35+l*1.6); a*=a; tot+=a; cSum+=c*a; nSum+=((wall?Ts:X)*n.x+(wall?Bs:B)*n.y)*a; }
    tot=max(tot,1e-4); float macro=.86+.28*texture(gCol,vec3(vW.xz*.013,4.)).g*2.; vec3 nearC=cSum/tot*macro*1.15;
-   vec3 farC=nearC;
+   vec3 farC=nearC;float gr=.14,cliff=0.;
    if(dist>28.){vec2 fu=(vW.xz-gBox.xy)/gBox.z; farC=textureGrad(gFar,vec2(fu.x,1.-fu.y),vec2(dx.x,-dx.y)/gBox.z,vec2(dy.x,-dy.y)/gBox.z).rgb*(.75+.5*dot(nearC,vec3(.9)));
    farC*=mix(vec3(1.7,2.1,1.3),vec3(1.),smoothstep(.04,.14,farC.g));
-   float gr=textureGrad(gCol,vec3(vW.xz/146.,4.),dx/146.,dy/146.).g*.55+textureGrad(gCol,vec3(vW.zx/44.,4.),dx.yx/44.,dy.yx/44.).g*.45;
+   // Rock seen from the side on cliffs, with its strata level, so walls do not smear.
+   cliff=smoothstep(.9,.68,an.y);
+   vec2 q=mix(xz,side*vec2(1.,2.2),step(.5,cliff)),qx=mix(dx,sx*vec2(1.,2.2),step(.5,cliff)),qy=mix(dy,sy*vec2(1.,2.2),step(.5,cliff));
+   gr=textureGrad(gCol,vec3(q/146.,4.),qx/146.,qy/146.).g*.4+textureGrad(gCol,vec3(q.yx/44.,4.),qx.yx/44.,qy.yx/44.).g*.35+textureGrad(gCol,vec3(q/13.,4.),qx/13.,qy/13.).g*.25;
    farC*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,farC.g)*.75);
    }
    float path=w[5]+w[6]+w[7]; diffuseColor.rgb*=mix(nearC,farC,smoothstep(28.,120.,dist)*(1.-min(path+w[4]*.75*(1.-.7*wide),1.))*.85);
+   // Dark seams and pale ledges stay readable on the far walls, whatever covers them.
+   diffuseColor.rgb*=mix(1.,clamp(pow(gr*7.,2.2),.3,1.7),cliff*.85*smoothstep(28.,90.,dist)*(1.-powder));
    gN=nSum/tot*(1.-.96*smoothstep(18.,85.,dist));`)
    .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(normalize(normalize(vN)+gN*1.15),0.)).xyz);')
   treadGround(s)

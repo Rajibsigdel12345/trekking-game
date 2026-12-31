@@ -262,7 +262,7 @@ function toggleFog(){
  note('Fog '+user.fog)
 }
 function settings(){
- menu('Graphics','High and Epic enable soft shadows, bloom, volumetric fog and optional camera blur on HDR hardware.',[['Low',()=>quality(0.65,false)],['Medium',()=>quality(.85,false)],['High',()=>quality(1,true)],['Epic',()=>quality(1.25,true)],['Fog: '+(user.fog??'auto')+' (H)',()=>{toggleFog();settings()}],['Automatic fog',()=>{delete user.fog;persist();settings()}],['Motion blur '+(user.blur===false?'off':'on'),()=>{user.blur=user.blur===false;persist();settings()}],['Back',pause]])
+ menu('Graphics','High and Epic enable soft shadows, bloom, volumetric fog and optional camera blur on HDR hardware.',[...[['Low',.65],['Medium',.85],['High',1],['Epic',1.25]].map(([name,k])=>[name+(renderer.getPixelRatio()===k?' ✓':''),()=>{quality(k,k>=1);note('Graphics: '+name)}]),['Fog: '+(user.fog??'auto')+' (H)',()=>{toggleFog();settings()}],['Automatic fog',()=>{delete user.fog;persist();settings()}],['Motion blur '+(user.blur===false?'off':'on'),()=>{user.blur=user.blur===false;persist();settings()}],['Back',pause]])
 }
 function quality(scale,shadows){
  applyQuality(scale,shadows)

@@ -2,13 +2,13 @@ import * as T from 'three'
 import {point,nearest,bearing,camps,first,end,datum,scale} from './classic.js'
 import {features} from './mapped.js'
 import {matrix,instances,wind,board,foundation} from './kit-models.js'
-import {kitT,smooth} from './kit-ground.js'
+import {kitT,smooth,along} from './kit-ground.js'
 import {water} from './materials.js'
-import {riverCell} from './valley.js'
+import {riverCell,pondLevel,roof} from './valley.js'
 
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
-const stretch=160
+const stretch=160,straw=new T.Color()
 // Stone steps currently laid out, by unit cell, so feet can land on them.
 const steps=new Map(),stepKey=(x,s)=>Math.floor(x)+4096*Math.floor(s)
 export function stepHeight(x,s){
@@ -26,7 +26,7 @@ export function wayside(scene,ground,floorAt,solids){
  const rand=()=> (seed=seed*16807%2147483647)/2147483647
  const house=(x,s,m)=>known().some(o=>(o.house||o.kit)&&Math.hypot(o.x-x,o.s-s)<o.r+m)
  const camp=(x,s,m)=>camps.some(c=>Math.hypot(c.x-x,c.s-s)<m)
- const bridged=at=>features.bridges.some(([a,b])=>at>a-7&&at<b+7)
+ const bridged=at=>[...features.bridges,...features.fords].some(([a,b])=>at>a-7&&at<b+7)
  function plant(from,plants){
   let n=from*91+7
   const r=()=>{n|=0;n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -42,7 +42,9 @@ export function wayside(scene,ground,floorAt,solids){
    // The last short flight above the bridge has its own slabs.
    if(bridged(at)||at>1284&&at<1374)continue
    const mapped=features.stairs.some(([a,b])=>at>=a&&at<=b)||at>=0&&at<192
-   const keep=t<172||mapped?1:t<780?slope>.045?.96:.62:slope>.045?.86:.34
+   // Above the mapped steps the path is trodden earth, with flights of stone where it climbs.
+   const flight=slope>.3||slope>.17&&Math.sin(at*.021)+Math.sin(at*.0083)>.2
+   const keep=mapped?1:at>1929?flight?.96:0:t<172?1:slope>.045?.96:.62
    if(r()>keep)continue
    const {x,s,a}=spot(at,0),sin=Math.sin(a),cos=Math.cos(a)
    const corner=Math.min(1,Math.max(.6,Math.hypot(q.x-o.x,q.s-o.s)*.28))
@@ -64,7 +66,7 @@ export function wayside(scene,ground,floorAt,solids){
   }
   for(let at=from;at<from+stretch;at+=2.5)for(const side of [-1,1]){
    const t=kitT(at)
-   if(bridged(at)||r()<(t<172?.75:t<760?.3:.72))continue
+   if(bridged(at)||r()<(t<172?.75:at>1929?.8:t<760?.3:.72))continue
    const {x,s}=spot(at,side*R(1.25,1.55))
    if(nearest(x,s).distance>1.15&&!camp(x,s,3.4))add('edge_'+pick('ab'),matrix(x,ground(x,s)+R(.02,.1),s,R(0,6),R(.3,.6),R(.2,.38),R(.26,.42)))
   }
@@ -92,11 +94,21 @@ export function wayside(scene,ground,floorAt,solids){
   }
   const woods=t=>smooth(168,200,t)*smooth(770,715,t)
   cover(plants*.55,()=>'fern_'+pick('ab'),13,t=>woods(t)*.95)
+  // Single blades that move with the wind, thickest in the open and beside the path.
+  cover(plants*1.5,()=>'blades_'+pick('ab'),11,t=>t<172?.7:1-woods(t)*.45-smooth(900,1010,t)*.45,1.5)
   cover(plants,'grass_tuft',15,t=>smooth(800,760,t)*(t<175?.9:.5))
   cover(plants*1.1,'tussock',26,t=>smooth(712,770,t)*(1-smooth(860,1010,t)*.72))
-  cover(plants*.3,'shrub',34,t=>t>770?0:(t<172?.5:1)*(1-smooth(660,770,t)*.8),2.8)
+  cover(plants*(from>1500?.75:.3),'shrub',34,t=>t>770?0:(t<172?.5:1)*(1-smooth(690,770,t)*.8),from>1500?2:2.8)
   const group=new T.Group()
-  for(const [k,m] of Object.entries(lists))for(const mesh of instances(k,m,{shadow:/dry|edge|marigold/.test(k)}))group.add(mesh)
+  for(const [k,m] of Object.entries(lists))for(const mesh of instances(k,m,{shadow:/dry|edge|marigold/.test(k)})){
+   // Dry mountain grass is straw, not orange.
+   if(k==='tussock')m.forEach((_,i)=>mesh.setColorAt(i,straw.setRGB(.95,1,1.7).multiplyScalar(.75+i*37%100/220)))
+   if(/^blades/.test(k))m.forEach((o,i)=>{
+    const [x,,z]=o.elements.slice(12,15),dry=smooth(600,800,kitT(nearest(x,-z).at)),v=.8+i*53%100/250
+    mesh.setColorAt(i,straw.setRGB((.27+.38*dry)*v,(.4+.1*dry)*v,(.09+.1*dry)*v))
+   })
+   group.add(mesh)
+  }
   group.userData.steps=laid
   scene.add(group)
   return group
@@ -181,7 +193,7 @@ export function lodge(camp,k,angle,ground,box,objects,flags,put){
  const pos=(u,h,v)=>new T.Vector3(X+dx*u+ds*v,y+h,-S-ds*u+dx*v)
  objects.push({x,s,r:4.4,house:true})
  const alpine=camp.at>17500,turn=-angle-k*Math.PI/2
- const [name,wide,half]=camp.at>20000?['lodge_red',.68,5.7]:alpine?['lodge_blue',.74,5.5]:camp.at===0&&k<0?['house_a',.88,4]:['lodge_teal',.82,4]
+ const [name,wide,half]=camp.at===0&&k<0?['house_a',.88,4]:camp.at<1500?['lodge_teal',.82,4]:roof(camp.at)
  put(name,matrix(X,y+.06,S,turn,wide,1,1),900)
  // Stone footing where the ground falls away under the plinth.
  foundation(ground,box,X,y-.1,S,6.7,half*2,-angle)
@@ -191,28 +203,47 @@ export function lodge(camp,k,angle,ground,box,objects,flags,put){
  if(alpine)flags.strand(pos(-k*3.95,3,-half+.3),pos(-k*3.95,3,half-.3),.35)
 }
 
-// Kit waterfalls on the approach to Himalaya.
+// Every mapped waterfall, run down the real slope it stands on.
 export function cascades(scene,ground){
- const center=point(10850),angle=.96,dx=Math.cos(angle),ds=-Math.sin(angle)
+ // Away from the path the ground is drawn in eight-unit triangles; follow those, not the finer grid.
+ const drawn=(x,s)=>{
+  const fine=ground(x,s),d=nearest(x,s).distance
+  if(d<20)return fine
+  const i=Math.floor(x/8)*8,j=Math.floor(s/8)*8,u=(x-i)/8,v=(s-j)/8,b=ground(i+8,j),c=ground(i,j+8)
+  const wide=u+v<=1?ground(i,j)*(1-u-v)+b*u+c*v:ground(i+8,j+8)*(u+v-1)+b*(1-v)+c*(1-u)
+  return d<36?Math.max(fine,wide):wide
+ }
+ const slope=(x,s)=>[(drawn(x+3,s)-drawn(x-3,s))/6,(drawn(x,s+3)-drawn(x,s-3))/6]
  const xyz=[],uv=[],indices=[]
- for(const [offset,wide,from,wob] of [[-8,.45,6,1],[-5.6,.8,5,2],[-3.4,.4,7,3],[-1,.95,5,4],[1.4,.5,6,7],[3.9,.75,6,5],[6.6,.4,5,8],[8.6,.65,6,6]]){
+ features.falls.forEach(([x,s],n)=>{
+  const far=T.MathUtils.smoothstep(along(x,s).distance,12,70),base=drawn(x,s)
+  const go=sign=>{const [a,b]=slope(x,s),g=Math.hypot(a,b);if(g<.3)return false;x+=sign*a/g;s+=sign*b/g;return true}
+  for(let i=0;i<60&&drawn(x,s)-base<12+far*45&&go(1);i++);
+  let line=[]
+  for(let i=0;i<150&&nearest(x,s).distance>1.7;i++){line.push([x,s]);if(!go(-1))break}
+  if(line.length<5)return
+  for(let k=0;k<4;k++)line=line.map((p,i)=>i&&i<line.length-1?[0,1].map(c=>(line[i-1][c]+2*p[c]+line[i+1][c])/4):p)
   const first=xyz.length/3
-  for(let i=0;i<=120;i++){
-   const r=from+i*.42
-   const v=offset*(1.15-.008*r)+Math.sin(r*.23+wob)*.8+Math.sin(r*.71+wob*3)*.25
-   const w=wide*(1.2-.6*i/120+.2*Math.sin(i*.14+wob))
+  line.forEach(([x,s],i)=>{
+   const [a,b]=[line[Math.max(0,i-1)],line[Math.min(line.length-1,i+1)]],dx=b[0]-a[0],ds=b[1]-a[1],l=Math.hypot(dx,ds)||1
+   const w=(.55+far*1.1)*(.75+.5*i/line.length+.2*Math.sin(i*.5+n))
    for(let c=0;c<=4;c++){
-    const side=c/2-1,u=v+side*w,x=center.x-dx*r-ds*u,s=center.s-ds*r+dx*u
-    xyz.push(x,ground(x,s)+.16,-s);uv.push(side*1.08,-r)
+    const side=c/2-1,X=x+ds/l*side*w,S=s-dx/l*side*w
+    xyz.push(X,drawn(X,S)+.16+far*.3,-S);uv.push(side*1.08,i)
    }
    if(i)for(let c=0;c<4;c++){const a=first+i*5+c;indices.push(a-5,a-4,a,a,a-4,a+1)}
-  }
- }
+  })
+ })
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(indices);g.computeVertexNormals()
  scene.add(new T.Mesh(g,water(true)))
+ for(const [x,s,r] of features.ponds){
+  const pond=new T.Mesh(new T.CircleGeometry(r*.8+1.5,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:'#2c3632',roughness:.24}))
+  pond.position.set(x,(pondLevel(x,s)-datum)/scale,-s)
+  scene.add(pond)
+ }
 }
 
 // Soft valley cloud banks stay below the high ridges.

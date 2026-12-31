@@ -1,4 +1,5 @@
 import data from './data/annapurna.json' with {type:'json'}
+import valley from './data/valley.json' with {type:'json'}
 // Metres of Nepal per game unit. People and houses are life-size, one unit to a metre.
 export const scale=4
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -70,6 +71,12 @@ export const trail=points.map((p,i)=>{
  const h=profile(p.at)+mix(l.offset,r.offset,(p.at-l.at)/(r.at-l.at))-sag(p.at)
  return {x,s,h,at:p.at}
 })
+// Decks are straight, also where the mapped path dips into the gully and back.
+for(const [from,to] of valley.bridges){
+ if(to-from>70)continue
+ const i=Math.floor((from-first)/8),j=Math.ceil((to-first)/8),a=trail[i],b=trail[j]
+ for(let k=i+1;k<j;k++){const t=(k-i)/(j-i);trail[k]={x:mix(a.x,b.x,t),s:mix(a.s,b.s,t),h:mix(a.h,b.h,t),at:trail[k].at}}
+}
 function between(a,b,t){
  return {x:mix(a.x,b.x,t),s:mix(a.s,b.s,t),at:mix(a.at,b.at,t),h:mix(a.h,b.h,t)}
 }
