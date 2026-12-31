@@ -17,7 +17,8 @@ out geom;
 
 3. Run python build-region.py abc-osm.json abc83.tif abc84.tif. This overwrites processed data. Rebuild the illustrative memorial with sculta eval --scene -o public/chorten.glb assets/chorten.sculta. Sculta 0.6 CLI and MCP support GLB geometry and material colors. The runtime loads the CLI export on approach. No external service, UV photographs or Blender needed. The [MIT engine](https://github.com/wrong-nebula/sculta) permits commercial use. Other assets retain their own licences.
 4. Run python build-land.py (needs numpy, rasterio and pillow). It reads only the windows it needs from the public Copernicus, ESA WorldCover 2021 and Sentinel-2 L2A buckets, about two minutes, and writes public/land: cover.bin (shares of trees, fields and bare ground on the corridor grid), heights.bin (512 by 512, 94 m cells, metres), mountains.jpg (true colour with part of the slope shading removed) and mountains_n.jpg (normals). It stops if the grids do not line up with corridor.bin. If PostgreSQL or another program sets PROJ_LIB, unset it first.
-5. Run npm test and npm run build, then npm run dev. With Chrome and localhost:5173 active run node tests/traverse.mjs and node tests/terrain-test.mjs. Review screenshots, network errors, route completion and renderer counters. The five render submissions measure CPU submission time, not sustained FPS or GPU memory.
+5. Run node trail-features.mjs with an Overpass export that includes waterfalls and water (see the script). It adds the mapped waterfalls and ponds to data/valley.json.
+6. Run npm test and npm run build, then npm run dev. With Chrome and localhost:5173 active run node tests/traverse.mjs and node tests/terrain-test.mjs. Review screenshots, network errors, route completion and renderer counters. The five render submissions measure CPU submission time, not sustained FPS or GPU memory.
 
 ## Geography and limits
 
@@ -35,7 +36,8 @@ The same method fits the other treks (Tilicho, north Annapurna). In short:
 2. Ground: build-region.py cuts the 32 m corridor grid and the mapped buildings, rivers and bridges.
 3. Land: in build-land.py change the box and corridor origins, the tile names, and the Sentinel-2 scene. Choose the scene through https://earth-search.aws.element84.com/v1 (collection sentinel-2-l2a, October or November, under 1 percent cloud), and copy its sun azimuth and elevation. Match x0, z0, span and the grid limits in kit-ground.js.
 4. Peaks: read summit positions out of heights.bin and set them in lookout.js. Never place labels by eye.
-5. Check: scenery, traverse and terrain tests, then compare screenshots with reference photos.
+5. Look: watch a recent silent-hiking video of the route leg by leg and note, for each leg, the forest type, path surface, bridges, lodge roof colours and stream boulders. For this trek the notes are in RESEARCH-abc-data.md section 7. Use footage as reference only; do not copy frames into the game. Then set tree kinds (forest.js), stone flights and plants (wayside.js), roofs (roof in valley.js) and boulders (world.js) to match.
+6. Check: scenery, traverse and terrain tests, then compare screenshots with reference photos.
 
 The box baked for this trek already contains Tilicho Lake. The kit treks are still drawn on invented ground by kit/, so each needs step 1 first.
 

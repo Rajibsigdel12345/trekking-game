@@ -98,3 +98,18 @@ node[place](28.36,83.78,28.55,83.95);
 way[building](28.36,83.78,28.55,83.95);
 relation[route=hiking](28.36,83.78,28.55,83.95););out tags geom;
 ```
+
+## 7. What the trail looks like, leg by leg
+
+Notes from watching [A Himalayan Sanctuary in spring](https://www.youtube.com/watch?v=Otbu3b7XDe8) (Pilgrim Hearts, filmed April 2025), sampled at about 25 frames per leg. Reference only: nothing from the video is in the game.
+
+| Leg | Video time | Seen | In the game |
+|---|---|---|---|
+| Chhomrong to Sinuwa | 47:53 | Green terraces, painted lodges, long stair up from the suspension bridge | Lodges and stairs. Terraces above the bridge are not built |
+| Sinuwa to Bamboo | 1:00:05 | Mossy twisted broadleaf forest, earth path, a rock overhang, bamboo near the end | Broadleaf forest, earth path. No overhang |
+| Bamboo to Dovan | about 1:05 | Bamboo thickets, log bridges over boulder streams, blue roofs | Done |
+| Dovan to Deurali | 1:10:08 | Baraha temple with flags, waterfalls, bare trees, Hinku Cave, snow debris in gullies | Done, without the snow debris |
+| Deurali to MBC | 1:20:21 | No trees, dry grass, pale boulders, steel plank bridges, milky river beside the path | Done. The river is narrower than in life |
+| MBC to ABC | 1:27:15 | Tussock, big boulders, pond, cairns, red roofs, moraine wall | Done, without the moraine wall |
+
+The mapped path was compared with OpenStreetMap on 31 December 2026: all 1,704 track points lie within 8 m of a current way. WorldCover puts the tree line between Himalaya and Hinku Cave, where the video shows it too.

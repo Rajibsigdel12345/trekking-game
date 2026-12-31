@@ -9,7 +9,10 @@ export const landmarks=[
  [sites[1237496868].at,'Pojenhyam Baraha Temple'],
  [sites[1382932111].at,'Hinku Cave'],
  [sites[5375601203].at,'Boukreev / Sobolev Chorten'],
- [-2660,'Jhinu Long Bridge']
+ [-2660,'Jhinu Long Bridge'],
+ [2498,'Lower Sinuwa Village'],
+ [10219,'Upper Dovan Village'],
+ [15890,'Rodolfo Viewpoint']
 ]
 
 export function buildLandmarks({ground,box,put,objects,sign}){
@@ -21,7 +24,7 @@ export function buildLandmarks({ground,box,put,objects,sign}){
   const memorial=at===sites[5375601203].at,site=sites[5375601203]
   const [x,s]=memorial?[site.x+2.6,site.s-2.2]:pos(2.5,-2)
   sign(name.toUpperCase(),subtitle||('KM '+((at-first)/1000).toFixed(1)),x,memorial?ground(x,s):Math.max(ground(x,s),ground(p.x,p.s)-.4),s,memorial?-Math.PI/2:-a,.62)
-  if(at===1336||at===-2660||at===sites[5375601203].at)continue
+  if(at===1336||at===-2660||/Village|Viewpoint/.test(name)||at===sites[5375601203].at)continue
   if(at===sites[541645987].at){
    // Move the full-size facade back from the mapped path.
    const [u,v]=pos(-5,0),base=ground(u,v)

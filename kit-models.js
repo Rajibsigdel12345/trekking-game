@@ -6,10 +6,71 @@ import {snowfall,wetness,walkers,lamps} from './materials.js'
 
 export const base='/trail/'
 export const wind={value:0}
-const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b']
+const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b','birch_a','birch_b','boulder_pale_a','boulder_pale_b','cairn']
 const leaves=/branch|spray|frond|tuft|tussock|marigold|bb_/
 const snowy=/^(paving|rock|slate|roof_.*|wall_dry|rock_pale|concrete|falls_cliff)$/
 const items={},shared={},wettable=[],lit=[]
+
+// A patch of single grass blades, about a metre wide. Each blade is a thin bent strip that narrows to its
+// tip; the shader below bends it in gusts and away from whoever walks through.
+function blades(count,seed){
+ const r=()=>(seed=seed*16807%2147483647)/2147483647,pos=[],nor=[],col=[],bend=[],index=[]
+ for(let i=0;i<count;i++){
+  const a=r()*6.283,far=Math.sqrt(r())*.62,x=far*Math.cos(a),z=far*Math.sin(a)
+  const turn=r()*6.283,c=Math.cos(turn),s=Math.sin(turn),h=(.16+.3*r()*r()+.1*r())*(1.15-far*.6),w=.005+.005*r(),lean=h*(.15+.55*r()),tint=.75+.5*r(),dry=r()<.2?1:r()*.35,k=pos.length/3
+  for(let j=0;j<=3;j++){
+   const t=j/3,out=lean*t*t,wide=w*(1-t*t),y=h*(t-.12*t*t)
+   for(const side of j<3?[-1,1]:[0]){
+    pos.push(x+c*side*wide+s*out,y,z-s*side*wide+c*out);nor.push(s*.35,.94,c*.35)
+    // Dark at the root, light at the tip, a few blades gone to straw.
+    const shade=tint*(.3+.7*t);col.push(shade*(1+dry*.9),shade*(1+dry*.25),shade*(1-dry*.1));bend.push(t)
+   }
+  }
+  index.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4,k+4,k+3,k+5,k+4,k+5,k+6)
+ }
+ const g=new T.BufferGeometry()
+ for(const [name,list,n] of [['position',pos,3],['normal',nor,3],['color',col,3],['bend',bend,1]])g.setAttribute(name,new T.Float32BufferAttribute(list,n))
+ g.setIndex(index)
+ return g
+}
+function bladeLook(){
+ const m=new T.MeshStandardMaterial({name:'blades_tuft',vertexColors:true,roughness:.8,side:T.DoubleSide})
+ m.onBeforeCompile=s=>{
+  s.uniforms.uWind=wind;s.uniforms.walkers=walkers;s.uniforms.snowfall=snowfall
+  s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
+attribute float bend;uniform float uWind,snowfall;uniform vec4 walkers[3];varying float vBend;`).replace('#include <project_vertex>',`
+   vec4 field=vec4(transformed,1.);
+   #ifdef USE_INSTANCING
+    field=instanceMatrix*field;
+   #endif
+   field=modelMatrix*field;
+   vBend=bend;
+   // Gusts roll across the slope as wide waves; each blade also trembles on its own.
+   float gust=.5+.5*sin(dot(field.xz,vec2(.22,.13))-uWind*1.5);gust*=.55+.45*sin(dot(field.xz,vec2(-.05,.09))+uWind*.43);
+   float shiver=sin(uWind*5.3+field.x*4.1+field.z*3.3)*.25+sin(uWind*2.6+field.z*2.2)*.3;
+   float lean=bend*bend*(.05+.2*max(gust,0.)+.05*shiver)*(1.-.6*snowfall);
+   field.x+=lean;field.z+=lean*.55;field.y-=lean*.45*bend;
+   for(int i=0;i<3;i++){
+    vec3 off=field.xyz-walkers[i].xyz;float d=length(off.xz),k=(1.-smoothstep(walkers[i].w*.4,walkers[i].w*1.15,d))*smoothstep(1.6,.9,abs(off.y))*bend;
+    field.xz+=off.xz/max(d,.05)*k*.22;field.y-=k*.17;
+   }
+   // Blades sink into the ground with distance instead of popping out.
+   field.y-=bend*.5*smoothstep(26.,36.,distance(field.xz,cameraPosition.xz));
+   vec4 mvPosition=viewMatrix*field;
+   gl_Position=projectionMatrix*mvPosition;`)
+  // World position for shadows and fog must follow the bent blade.
+  s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','vec4 worldPosition=field;')
+  s.fragmentShader='varying float vBend;uniform float snowfall;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),snowfall*.75*vBend);`)
+   .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   #if NUM_DIR_LIGHTS>0
+    // Sunlight shines through the tips.
+    reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vBend*(.06+.3*pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.));
+   #endif`)
+ }
+ return m
+}
 
 // Weather snow settles on upward faces, as it does on the ground.
 function settle(shader){
@@ -52,6 +113,8 @@ function sway(amount,low){
   // Light passes through leaves; both faces keep the same normal so foliage stays evenly lit.
   s.fragmentShader='varying vec2 vLoad;uniform float snowfall;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),snowfall*smoothstep(.3,.85,vLoad.x)*(.12+.4*vLoad.y));`).replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   // These normals can point away from the viewer, where gloss turns into white glare.
+   reflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.3;
    #if NUM_DIR_LIGHTS>0
     float back=pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.)*.9+.22;
     reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*back*.2;
@@ -62,11 +125,13 @@ function tune(m){
  if(m.userData.tuned)return
  m.userData.tuned=true
  if(m.map)m.map.anisotropy=4
+ picture(m.map);picture(m.normalMap)
  if(leaves.test(m.name)){
   const n=m.name
-  if(/bamboo/.test(n))m.color.setRGB(.92,1,.62)
+  if(/bamboo/.test(n))m.color.setRGB(.66,1,.55)
   // Far conifers are dark blue-green, not bleached by the sun.
   if(/bb_(fir|pine)/.test(n))m.color.setRGB(.86,1,.93)
+  if(/bb_rhodo/.test(n))m.color.setRGB(.74,1,.6)
   m.alphaTest=.38;m.side=T.DoubleSide;m.roughness=.85
   m.color.multiplyScalar(/marigold/.test(n)?1.15:/bb_/.test(n)?.46:/bamboo/.test(n)?.6:/frond/.test(n)?.72:.92)
   const amount=/tuft|tussock|frond|marigold/.test(n)?.07:/spray/.test(n)?.05:/bb_/.test(n)?0:.06
@@ -99,6 +164,28 @@ export async function loadModels(wanted=names){
    if(/^(slab|edge)_/.test(name))o.geometry.userData.step=true;parts.push({geometry:o.geometry,material:o.material})}})
   items[name]=parts
  }))
+}
+const bladeMaterial=bladeLook()
+for(const [name,count,seed] of [['blades_a',90,71],['blades_b',70,917]]){
+ const geometry=blades(count,seed);geometry.userData.step=true
+ items[name]=[{geometry,material:bladeMaterial}]
+}
+// Low and Medium hold smaller copies of every picture, as the ground does. The files are loaded once.
+const pictures=new Map()
+let largest=Infinity
+function fit(t){
+ const full=pictures.get(t),k=Math.min(1,largest/Math.max(full.width,full.height))
+ if(k===1){if(t.image===full)return;t.image=full}
+ else{
+  const c=document.createElement('canvas');c.width=Math.round(full.width*k);c.height=Math.round(full.height*k)
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(full,0,0,c.width,c.height);t.image=c
+ }
+ t.dispose();t.needsUpdate=true
+}
+function picture(t){if(t?.image?.width&&!pictures.has(t)){pictures.set(t,t.image);fit(t)}}
+export function textureSize(px){
+ if(px===largest)return
+ largest=px;for(const t of pictures.keys())fit(t)
 }
 export const parts=name=>items[name]
 
@@ -180,7 +267,7 @@ export function board(scene,title,below,x,y,s,turn,size,above='Namaste'){
 // Kit textures on plain boxes, mapped in metres so nothing stretches.
 const loader=new T.TextureLoader()
 function texture(file,colour){
- const map=loader.load(base+'textures/'+file+'.jpg')
+ const map=loader.load(base+'textures/'+file+'.jpg',picture)
  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4
  if(colour)map.colorSpace=T.SRGBColorSpace
  return map

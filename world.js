@@ -2,7 +2,7 @@ import {heritage} from './heritage.js'
 import {chunks} from './chunks.js'
 import {buildLandmarks} from './landmarks.js'
 import {wayside,bunting,lodge,cascades,stepHeight} from './wayside.js'
-import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
+import {bedAt,pondAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
 import {boxMaterial,matrix,scenery,board} from './kit-models.js'
 import {terrainMaterial,weights,along} from './kit-ground.js'
@@ -40,7 +40,10 @@ function vertex(x,s){
   const channel=Math.abs((x-79.2)*.85+(s-265.8)*.53)
   if(channel<8&&p.distance<9&&p.at>1320&&p.at<1490)
    h-=22*(1-T.MathUtils.smoothstep(channel,2,8))*(1-T.MathUtils.smoothstep(p.distance,5,9))
-  h=bedAt(x,s,h,p.distance)
+  const bank=h
+  h=pondAt(x,s,bedAt(x,s,h,p.distance,p.at),p.distance)
+  // No trodden earth in the stream bed under a bridge.
+  if(bank-h>2)d=Math.max(8,d)
   heights.set(key,{y:(h-datum)/scale,d})
  }
  return heights.get(key)
@@ -130,7 +133,9 @@ export function landscape(scene){
  }
  function stone(x,y,s,w,h,d,turn,small){
   const n=Math.floor(Math.abs(x*17+s*29))
-  const alpine=y*scale+datum>3190,name=alpine?'boulder_alpine':w>.95?'boulder_big':'boulder_'+'abc'[n%3]
+  const high=y*scale+datum,alpine=high>3060
+  // Washed pale boulders fill the gorge from Hinku to Machhapuchhre Base Camp.
+  const name=alpine?high<3700?'boulder_pale_'+'ab'[n%2]:'boulder_alpine':w>.95?'boulder_big':'boulder_'+'abc'[n%3]
   put(name,matrix(x,y-h*.25,s,turn+n%6,w*2.1,h*2.4,d*2.1),small?90:w>.9?330:200)
  }
  for(let i=0;i<20200;i++){
@@ -143,7 +148,8 @@ export function landscape(scene){
   if(d<3.1||camps.some(p=>Math.hypot(p.x-x,p.s-s)<16))continue
   const h=2+rnd()*7
   let crown=0
-  if(y*scale+datum>3190||rnd()<.12)stone(x,y,s,h*.19,h*.16,h*.17,0)
+  // The land cover map and photographs agree: no trees above Hinku Cave.
+  if(y*scale+datum>3060||rnd()<.12)stone(x,y,s,h*.19,h*.16,h*.17,0)
   else {rnd();crown=plant(x,y,s,h)}
   if(d<16)objects.push({x,s,r:.75,crown})
  }
@@ -189,6 +195,11 @@ export function landscape(scene){
   stone(x,ground(x,s),s,w,w*.8,w*.9,rnd()*6,true)
  }
  heritage(ground,objects,put,flags,box)
+ // Cairns on the last climb to Base Camp.
+ for(const at of [18320,18900,19650,20120,20480,20700]){
+  const p=point(at),a=bearing(point(at-8),point(at+8)),k=at%3-1||1,x=p.x+k*3.4*Math.cos(a),s=p.s-k*3.4*Math.sin(a)
+  put('cairn',matrix(x,ground(x,s),s,at,1.1),200)
+ }
  // Kit buildings that the game never had. They are solid, and stand clear of the path.
  street({ground,box,put,flags,objects,added})
  flags.finish()
