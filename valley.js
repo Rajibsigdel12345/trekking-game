@@ -1,5 +1,5 @@
 import {mapped,features} from './mapped.js'
-import {water} from './materials.js'
+import {streams} from './stream.js'
 import {matrix,parts,foundation} from './kit-models.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
@@ -28,14 +28,38 @@ export const riverCell=(x,s)=>riverCells.has(key(x,s))
 // Where a bridge or stepping stones carry the path, the bed runs on underneath. The banks under
 // both deck ends stay whole: ground is drawn in metre steps, so a cut there would open a hole in the path.
 const crossings=[...features.bridges.filter(([a,b])=>b-a<70),...features.fords]
+// How far a place lies in a stream bed, 0 to 1: there the water has washed the ground down to pebbles.
+export const washed=(x,s)=>{const b=beds.get(key(x,s));return b?1-T.MathUtils.smoothstep(b.distance,b.width,b.reach):0}
+// Whether a building of this radius would stand clear of the streams.
+export function dry(x,s,r){
+ for(let u=-r;u<=r;u+=.5)for(let v=-r;v<=r;v+=.5){
+  const b=u*u+v*v<=r*r&&beds.get(key(x+u,s+v))
+  if(b&&b.distance<b.width*1.3+1)return false
+ }
+ return true
+}
 export function bedAt(x,s,h,d,at){
  const bed=beds.get(key(x,s))
  if(!bed)return h
  const cut=T.MathUtils.smoothstep(bed.distance,bed.width,bed.reach)
  const open=crossings.some(([a,b])=>at>a+5&&at<b-5)?1:bed.reach<6?T.MathUtils.smoothstep(d,1.9,3):T.MathUtils.smoothstep(d,1.35,2.35)
- return T.MathUtils.lerp(h,Math.min(h,bed.h-3),(1-cut)*open)
+ return T.MathUtils.lerp(h,Math.min(h,bed.h-(bed.side?1.5:3)),(1-cut)*open)
 }
 function channel(line,w){
+ // Maps draw side streams straight. On the ground they wander, except where the path crosses.
+ if(w){
+  const wander=[];let run=0
+  line.forEach(([x,s],i)=>{
+   const [a,b]=[line[Math.max(0,i-1)],line[Math.min(line.length-1,i+1)]],from=line[i-1],n=from?Math.ceil(Math.hypot(x-from[0],s-from[1])/2):1
+   for(let j=1;j<=n;j++){
+    const X=from?from[0]+(x-from[0])*j/n:x,S=from?from[1]+(s-from[1])*j/n:s,dx=b[0]-a[0],ds=b[1]-a[1],l=Math.hypot(dx,ds)||1
+    run+=from?Math.hypot(x-from[0],s-from[1])/n:0
+    const off=T.MathUtils.smoothstep(nearest(X,S).distance,5,14)*(.9*Math.sin(run*.42+x*.1)+.5*Math.sin(run*.97+2))*(i&&i<line.length-1?1:0)
+    wander.push([X+ds/l*off,S-dx/l*off])
+   }
+  })
+  line=wander
+ }
  const samples=[]
  for(let i=1;i<line.length;i++){
   const [x0,s0]=line[i-1],[x1,s1]=line[i]
@@ -63,12 +87,13 @@ function channel(line,w){
   for(const u of [x-near,x,x+near])for(const v of [s-near,s,s+near])riverCells.add(key(Math.floor(u/8)*8,Math.floor(v/8)*8))
   for(let u=Math.ceil(x-reach);u<=x+reach;u++)for(let v=Math.ceil(s-reach);v<=s+reach;v++){
    const distance=Math.hypot(u-x,v-s),id=key(u,v)
-   if(distance<reach&&distance<(beds.get(id)?.distance??Infinity))beds.set(id,{distance,h,width,reach})
+   if(distance<reach&&distance<(beds.get(id)?.distance??Infinity))beds.set(id,{distance,h,width,reach,side:!!w})
   }
  }
  return samples
 }
-const channels=[...features.rivers.map(line=>channel(line)),...features.streams.map(({w,line})=>channel(line,w))]
+// The Modi Khola carries glacier silt; the side streams run clear.
+const channels=[...features.rivers.map(line=>({silt:1,line:channel(line)})),...features.streams.map(({w,line})=>({silt:.12,line:channel(line,w)}))]
 export function footingHeight(x,s,ground){
  let h=ground(x,s)
  for(const t of decks.get(key(x,s))??[]){
@@ -141,36 +166,23 @@ export function trailWorks(scene,ground,box,put,rnd){
   if(hung)towers(point(start),point(end))
  }
 
- // Fit water ribbons to mapped river bends. Subdivide for the fine valley floor.
- const vertices=[],uv=[],index=[],white=[]
- for(const line of channels){
-  let run=0
-  for(let i=1;i<line.length-1;i++){
-   const {x,s,width,h,w:side}=line[i]
-   const dx=line[i+1].x-line[i-1].x,ds=line[i+1].s-line[i-1].s
-   const len=Math.hypot(dx,ds)||1,w=width*1.3
-   run+=Math.hypot(x-line[i-1].x,s-line[i-1].s)
-   for(const f of [-1,-.5,0,.5,1]){
-    vertices.push(x+ds/len*w*f,(h-datum)/scale,-s+dx/len*w*f)
-    uv.push(f*(side?1.4:2.7),-run)
-   }
-   const n=vertices.length/3
-   // Steep water is white.
-   const list=line[i-1].h-h>2.2?white:index
-   if(i>1)for(let k=0;k<4;k++)list.push(n-10+k,n-9+k,n-5+k,n-5+k,n-9+k,n-4+k)
+ // The water lies a little wider than its bed, so that the banks draw its edge.
+ streams(scene,channels.map(({silt,line})=>({silt,points:line.map(({x,s,h,width})=>({x,s,y:(h-datum)/scale,half:width*1.3+.35}))})))
+
+ // Boulders the stream has washed bare: in the water, and along its edge. Own random numbers, so nothing else moves.
+ let seed=6151
+ const r=()=>(seed=seed*16807%2147483647)/2147483647
+ for(const {silt,line} of channels)if(silt<1){
+  let gap=0
+  for(let i=2;i<line.length-2;i++){
+   const q=line[i],near=nearest(q.x,q.s).distance;gap-=.8
+   if(gap>0||near<3.4||near>70)continue
+   gap=.9+r()*2.6+near*.03
+   const dx=line[i+2].x-line[i-2].x,ds=line[i+2].s-line[i-2].s,l=Math.hypot(dx,ds)||1
+   const side=(r()<.5?-1:1)*(r()<.35?r()*.5:.75+r()*.6)*q.width*1.25,X=q.x+ds/l*side,S=q.s-dx/l*side,size=.22+r()*r()*.75
+   put('boulder_'+'abc'[Math.floor(r()*3)],matrix(X,Math.max(ground(X,S),(q.h-datum)/scale-.45)-size*.12,S,r()*6.28,size,size*(.75+r()*.4),size),120)
   }
  }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geo.setIndex([...index,...white])
- geo.computeVertexNormals()
- geo.setIndex(index)
- const falls=new T.BufferGeometry()
- for(const name in geo.attributes)falls.setAttribute(name,geo.attributes[name])
- falls.setIndex(white)
- scene.add(new T.Mesh(geo,water(false)),new T.Mesh(falls,water(true)))
-
  // Full-size kit portals at both ends of the shortened span.
  function towers(a,b){
   const turn=-bearing(a,b)
@@ -208,7 +220,7 @@ export function village(ground,box,nearest,objects,put){
    if(!d)continue
    ;[x,s]=at(d)
   }
-  if(nearest(x,s).distance>80||nearest(x,s).distance<5||objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<8))continue
+  if(nearest(x,s).distance>80||nearest(x,s).distance<5||objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<8)||!dry(x,s,3.8))continue
   const y=ground(x,s)
   if(Math.max(...[-3,3].flatMap(u=>[-2,2].map(v=>Math.abs(ground(x+u,s+v)-y))))>4.2)continue
   objects.push({x,s,r:3.8,house:true})

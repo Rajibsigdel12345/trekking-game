@@ -3,8 +3,8 @@ import {point,nearest,bearing,camps,first,end,datum,scale} from './classic.js'
 import {features} from './mapped.js'
 import {matrix,instances,wind,board,foundation,fading,always,never,leafReach} from './kit-models.js'
 import {kitT,smooth,along} from './kit-ground.js'
-import {water} from './materials.js'
-import {riverCell,pondLevel,roof} from './valley.js'
+import {streams,pool,wet} from './stream.js'
+import {riverCell,pondLevel,roof,dry} from './valley.js'
 
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
@@ -88,7 +88,7 @@ export function wayside(scene,ground,floorAt,solids){
    for(let i=0;i<count;i++){
     const at=from+r()*stretch,t=kitT(at),d=(r()<.5?-1:1)*(low+r()**1.8*spread),keep=r()<chance(t),turn=R(0,6),size=R(.65,1.35)
     const {x,s}=spot(at,d)
-    if(!keep||nearest(x,s).distance<low-.15||house(x,s,-.4)||camp(x,s,3.6)||riverCell(x,s)&&ground(x+1,s)-ground(x,s)>.4)continue
+    if(!keep||nearest(x,s).distance<low-.15||house(x,s,-.4)||camp(x,s,3.6)||riverCell(x,s)&&ground(x+1,s)-ground(x,s)>.4||wet(x,s,ground(x,s),.25))continue
     const near=nearest(x,s).distance
     add(typeof k==='function'?k():k,matrix(x,ground(x,s)-.02,s,turn,size*Math.min(1,.45+near*.2)))
    }
@@ -209,8 +209,11 @@ export function bunting(scene){
 // Kit lodges face the trail at each camp, inside the game's existing footprints.
 export function lodge(camp,k,angle,ground,box,objects,flags,put){
  const dx=Math.cos(angle),ds=-Math.sin(angle)
- const x=camp.x+dx*k*9,s=camp.s+ds*k*9
- if(nearest(x,s).distance<5.9)return
+ // Where a stream runs through the camp, the lodge moves along the path to dry ground.
+ const at=v=>[camp.x+dx*k*9+ds*v,camp.s+ds*k*9-dx*v]
+ const v=[0,3,-3,6,-6,9,-9].find(v=>nearest(...at(v)).distance>=5.9&&dry(...at(v),4.4))
+ if(v===undefined)return
+ const [x,s]=at(v)
  const y=camp.at===0?ground(x,s):ground(camp.x,camp.s)
  // The guide stands on the right at Chhomrong, so that lodge is drawn further back.
  const back=camp.at===0&&k>0?2.6:0,X=x+dx*k*back,S=s+ds*k*back
@@ -238,7 +241,7 @@ export function cascades(scene,ground){
   return d<36?Math.max(fine,wide):wide
  }
  const slope=(x,s)=>[(drawn(x+3,s)-drawn(x-3,s))/6,(drawn(x,s+3)-drawn(x,s-3))/6]
- const xyz=[],uv=[],indices=[]
+ const lines=[]
  features.falls.forEach(([x,s],n)=>{
   const far=T.MathUtils.smoothstep(along(x,s).distance,12,70),base=drawn(x,s)
   const go=sign=>{const [a,b]=slope(x,s),g=Math.hypot(a,b);if(g<.3)return false;x+=sign*a/g;s+=sign*b/g;return true}
@@ -247,27 +250,11 @@ export function cascades(scene,ground){
   for(let i=0;i<150&&nearest(x,s).distance>1.7;i++){line.push([x,s]);if(!go(-1))break}
   if(line.length<5)return
   for(let k=0;k<4;k++)line=line.map((p,i)=>i&&i<line.length-1?[0,1].map(c=>(line[i-1][c]+2*p[c]+line[i+1][c])/4):p)
-  const first=xyz.length/3
-  line.forEach(([x,s],i)=>{
-   const [a,b]=[line[Math.max(0,i-1)],line[Math.min(line.length-1,i+1)]],dx=b[0]-a[0],ds=b[1]-a[1],l=Math.hypot(dx,ds)||1
-   const w=(.55+far*1.1)*(.75+.5*i/line.length+.2*Math.sin(i*.5+n))
-   for(let c=0;c<=4;c++){
-    const side=c/2-1,X=x+ds/l*side*w,S=s-dx/l*side*w
-    xyz.push(X,drawn(X,S)+.16+far*.3,-S);uv.push(side*1.08,i)
-   }
-   if(i)for(let c=0;c<4;c++){const a=first+i*5+c;indices.push(a-5,a-4,a,a,a-4,a+1)}
-  })
+  let low=Infinity
+  lines.push({points:line.map(([x,s],i)=>({x,s,y:low=Math.min(low-.01,drawn(x,s)+.16+far*.3),half:(.55+far*1.1)*(.75+.5*i/line.length)}))})
  })
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- g.setIndex(indices);g.computeVertexNormals()
- scene.add(new T.Mesh(g,water(true)))
- for(const [x,s,r] of features.ponds){
-  const pond=new T.Mesh(new T.CircleGeometry(r*.8+1.5,40).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:'#2c3632',roughness:.24}))
-  pond.position.set(x,(pondLevel(x,s)-datum)/scale,-s)
-  scene.add(pond)
- }
+ streams(scene,lines)
+ for(const [x,s,r] of features.ponds)pool(scene,x,s,(pondLevel(x,s)-datum)/scale,r*.8+1.5)
 }
 
 // Soft valley cloud banks stay below the high ridges.
