@@ -63,3 +63,6 @@ node tests/scenery-test.mjs fails if scenery changes alter walkable heights or o
 Run node tests/terrain-test.mjs with the development server active to capture terrain and mountain previews.
 
 Run npm.cmd test and npm.cmd run build. With Vite running at http://localhost:5173 and Chrome installed, node tests/traverse.mjs captures the map and start and simulates the whole assisted trek with rests at the checkpoints.
+
+
+
