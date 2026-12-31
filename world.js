@@ -2,8 +2,9 @@ import {heritage} from './heritage.js'
 import {chunks} from './chunks.js'
 import {buildLandmarks} from './landmarks.js'
 import {wayside,bunting,lodge,cascades,stepHeight} from './wayside.js'
-import {bedAt,pondAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
+import {bedAt,washed,pondAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
+import {wet} from './stream.js'
 import {boxMaterial,matrix,scenery,board} from './kit-models.js'
 import {terrainMaterial,weights,along} from './kit-ground.js'
 import {street} from './kit-village.js'
@@ -119,7 +120,9 @@ export function landscape(scene){
  for(let i=0;i<offsets.length;i++){
   const x=xyz[3*i],y=xyz[3*i+1],s=-xyz[3*i+2]
   const p=offsets[i]<8?nearest(x,s):null,q=p?{at:p.at,y:(p.h-datum)/scale}:along(x,s)
-  const w=weights(x,y,s,normal.getY(i),q.at,q.y,p?p.distance:q.distance)
+  const w=weights(x,y,s,normal.getY(i),q.at,q.y,p?p.distance:q.distance),bare=Math.min(1,washed(x,s)*1.6)
+  for(let k=0;k<8;k++)w[k]*=1-bare
+  w[3]+=bare
   for(let k=0;k<4;k++){wa[4*i+k]=Math.min(255,w[k]*127.5);wb[4*i+k]=Math.min(255,w[4+k]*127.5)}
  }
  geo.setAttribute('wa',new T.BufferAttribute(wa,4,true));geo.setAttribute('wb',new T.BufferAttribute(wb,4,true))
@@ -185,6 +188,7 @@ export function landscape(scene){
  village(ground,box,nearest,objects,put)
  trailWorks(scene,ground,box,put,rnd)
  cascades(scene,ground)
+ for(const list of [trees,objects])for(let i=list.length;i--;)if((list===trees||list[i].crown)&&wet(list[i].x,list[i].s,ground(list[i].x,list[i].s),.9))list.splice(i,1)
  const added=[]
  const foliage=wayside(scene,ground,floor,()=>[...objects,...added])
  // Loose stones between the obstacles.
@@ -217,6 +221,6 @@ export function landscape(scene){
   }
  }
  props.finish()
- const canopy=forest(scene,trees,ground,point,nearest,[first,end],(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
+ const canopy=forest(scene,trees,ground,point,nearest,[first,end],(x,s)=>!wet(x,s,ground(x,s),.9)&&!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
  return {trees:canopy.trees,obstacles:objects.concat(added,posts.filter(o=>nearest(o.x,o.s).distance-o.r>2.4)),posts,updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
 }

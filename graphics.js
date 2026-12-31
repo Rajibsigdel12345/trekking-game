@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sunDirection} from './kit-sky.js'
 import {setWet} from './kit-models.js'
+import {WET,view,flowOn} from './stream.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 // Film look, shared by every preset: the kit's ACES curve, then a little contrast and colour,
@@ -116,6 +117,11 @@ void main(){
   }else lit=9.;
   gl_FragColor=vec4(open,fog,lit*reach/9.,min(d,60000.));
 }`
+
+// The picture before any water, with its distances, for the water to look into.
+const underShader=common+`
+uniform sampler2D source, depthMap;
+void main(){ivec2 at=ivec2(gl_FragCoord.xy);gl_FragColor=vec4(min(texelFetch(source,at,0).rgb,vec3(60.)),metres(texelFetch(depthMap,at,0).r));}`
 
 // Picture with its air. Alpha keeps the distance for the passes that follow.
 const composeShader=common+`
@@ -274,7 +280,7 @@ export function graphics(renderer,scene,camera){
   const target=new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
   })
-  const airMap=new T.WebGLRenderTarget(1,1,{...half,minFilter:T.NearestFilter,magFilter:T.NearestFilter}),mixed=new T.WebGLRenderTarget(1,1,half)
+  const airMap=new T.WebGLRenderTarget(1,1,{...half,minFilter:T.NearestFilter,magFilter:T.NearestFilter}),mixed=new T.WebGLRenderTarget(1,1,half),under=new T.WebGLRenderTarget(1,1,{...half,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   const history=[new T.WebGLRenderTarget(1,1,half),new T.WebGLRenderTarget(1,1,half)]
   const a=new T.WebGLRenderTarget(1,1,{type:T.UnsignedByteType,depthBuffer:false})
   const b=a.clone(),a2=a.clone(),b2=a.clone()
@@ -290,7 +296,7 @@ export function graphics(renderer,scene,camera){
     daylight:{value:1},haze:{value:scene.fog.color},sunward:{value:sunDirection},sunlight:{value:new T.Color(1,.75,.4)},samplesFog:{value:8},
     source:{value:target.texture},air:{value:airMap.texture},frame:{value:mixed.texture},past:{value:null},glow:{value:b.texture},halo:{value:b2.texture}
   }
-  const airPass=screen(u,airShader),compose=screen(u,composeShader)
+  const airPass=screen(u,airShader),compose=screen(u,composeShader),dry=screen(u,underShader)
   const resolve=screen(u,resolveShader),output=screen({...u,source:{value:null}},finalShader)
   const vp=new T.Matrix4(),frameNow=new T.Matrix4(),size=new T.Vector2(),lens=new T.Matrix4(),place=new T.Vector3(),was=Array.from({length:movers},()=>new T.Matrix4()),known=new Array(movers).fill(null)
   const right=new T.Vector3(),up=new T.Vector3(),ahead=new T.Vector3()
@@ -315,14 +321,17 @@ export function graphics(renderer,scene,camera){
     const scale=renderer.getPixelRatio()
     const high=hdr&&scale>=1
     renderer.getDrawingBufferSize(size);frontSize.value.copy(size)
+    const water=!!scene.userData.water;if(water)flowOn(scene)
     if(!high){
+      // Without the extra pass water shows its own colour and mirrors the sky only.
+      view.on.value=0;if(water)camera.layers.enable(WET)
       last=0;count=0;depthOn.value=0
-      renderer.render(scene,camera);weatherPass()
+      renderer.render(scene,camera);camera.layers.disable(WET);weatherPass()
       return
     }
     pace(size.x*size.y)
     const iw=Math.max(2,Math.round(size.x*share/2)*2),ih=Math.max(2,Math.round(size.y*share/2)*2),w=Math.ceil(size.x/4),h=Math.ceil(size.y/4)
-    if(target.width!==iw||target.height!==ih){target.setSize(iw,ih);mixed.setSize(iw,ih);airMap.setSize(iw/2,ih/2)}
+    if(target.width!==iw||target.height!==ih){target.setSize(iw,ih);mixed.setSize(iw,ih);under.setSize(iw,ih);airMap.setSize(iw/2,ih/2)}
     if(history[0].width!==size.x||history[0].height!==size.y){for(const t of history)t.setSize(size.x,size.y);a.setSize(w,h);b.setSize(w,h);a2.setSize(Math.ceil(w/4),Math.ceil(h/4));b2.setSize(Math.ceil(w/4),Math.ceil(h/4));count=0}
     camera.updateMatrixWorld()
     camera.matrixWorld.extractBasis(right,up,ahead);u.eye.value.setFromMatrixPosition(camera.matrixWorld)
@@ -349,6 +358,14 @@ export function graphics(renderer,scene,camera){
     lens.copy(camera.projectionMatrix);camera.projectionMatrix.elements[8]-=2*jx/iw;camera.projectionMatrix.elements[9]-=2*jy/ih
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
+    if(water){
+      renderer.setRenderTarget(under);dry.render(renderer)
+      view.under.value=under.texture;view.on.value=1;view.size.value.set(iw,ih);view.turn.value=(n*.61803399)%1
+      const auto=renderer.autoClear,shadows=renderer.shadowMap.autoUpdate,sky=scene.background
+      renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;scene.background=null;camera.layers.set(WET)
+      renderer.setRenderTarget(target);renderer.render(scene,camera)
+      camera.layers.set(0);scene.background=sky;renderer.autoClear=auto;renderer.shadowMap.autoUpdate=shadows
+    }
     camera.projectionMatrix.copy(lens)
     const sun=scene.children.find(o=>o.isDirectionalLight),shadow=sun?.shadow,lit=renderer.shadowMap.enabled&&shadow?.map?.depthTexture
     u.shaded.value=lit?1:0;if(lit){u.shade.value=shadow.map.depthTexture;u.shadeVP.value.copy(shadow.matrix)}
@@ -388,7 +405,7 @@ export function graphics(renderer,scene,camera){
     renderer.setRenderTarget(hdr&&renderer.getPixelRatio()>=1?target:null)
     const high=hdr&&renderer.getPixelRatio()>=1,all=[renderer.compileAsync(scene,camera)]
     const build=(...list)=>{const s=new T.Scene();for(const q of list)s.add(new T.Mesh(q._mesh.geometry,q.material));all.push(renderer.compileAsync(s,camera))}
-    if(high)build(airPass,compose,resolve,glow)
+    if(high)build(airPass,compose,resolve,glow,dry)
     if(scene.userData.lakes)all.push(scene.userData.lakes.prepare(renderer,scene,camera))
     renderer.setRenderTarget(null)
     if(high)build(output)

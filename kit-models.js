@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {snowfall,wetness,walkers,lamps} from './materials.js'
+import {bush,bambooClump,crown,birchLeaves} from './foliage.js'
 
 export const base='/trail/'
 export const wind={value:0}
@@ -72,6 +73,45 @@ attribute float bend;uniform float uWind,snowfall;uniform vec4 walkers[3];varyin
  return m
 }
 
+// Draws a material only between two distances from the eye. Two models that share a limit dissolve into
+// each other over three metres, because both use the same grain. The eye is where the plant lists are centred.
+export const always={value:1e6},never={value:-1e6},viewer={value:new T.Vector2()},leafReach={value:14},treeReach={value:54}
+// A clone alone would lose the shader changes.
+function copy(source){const m=source.clone();m.onBeforeCompile=source.onBeforeCompile;m.customProgramCacheKey=source.customProgramCacheKey;return m}
+export function fading(source,from,to){
+ const m=copy(source),before=source.onBeforeCompile,key='fade'+source.customProgramCacheKey()
+ m.onBeforeCompile=(s,renderer)=>{
+  before.call(m,s,renderer)
+  s.uniforms.viewer=viewer;s.uniforms.fadeFrom=from;s.uniforms.fadeTo=to
+  s.vertexShader='varying float vAway;uniform vec2 viewer;\n'+s.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
+   vAway=distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz,viewer);`)
+  s.fragmentShader='varying float vAway;uniform float fadeFrom,fadeTo;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+   float grain=.002+.996*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   if(smoothstep(fadeFrom-1.5,fadeFrom+1.5,vAway)<grain||smoothstep(fadeTo-1.5,fadeTo+1.5,vAway)>=grain)discard;`)
+ }
+ m.customProgramCacheKey=()=>key
+ return m
+}
+// The close-up plants, grown once the kit's models are there to grow on.
+function growLeaves(){
+ const look=(name,amount,low)=>{
+  const m=new T.MeshStandardMaterial({name,vertexColors:true,roughness:.7,side:T.DoubleSide})
+  m.onBeforeCompile=sway(amount,low,true);m.customProgramCacheKey=()=>'mesh_leaf'+amount+low
+  return m
+ }
+ const low=look('leaves_low',.05,true),high=look('leaves_high',.06,false)
+ const add=(name,geometry,material)=>{geometry.userData.step=true;items[name]=[{geometry,material}]}
+ const picture=name=>items[name].find(p=>/spray|birch/.test(p.material.name)).geometry
+ for(const [i,k] of ['a','b'].entries()){
+  add('bush_'+k,bush(311+i*97),low)
+  if(items['rhodo_'+k])add('leaves_rhodo_'+k,crown(picture('rhodo_'+k),523+i*71),high)
+  if(items['birch_'+k])add('leaves_birch_'+k,birchLeaves(picture('birch_'+k),811+i*53),high)
+ }
+ add('leaves_bamboo',bambooClump(77),high)
+ // From afar a birch is the broadleaf picture in its own autumn colour.
+ if(items.far_rhodo)items.far_birch=items.far_rhodo.map(({geometry,material})=>{const m=copy(material);m.color.setRGB(.95,.72,.3);return {geometry,material:m}})
+}
+
 // Weather snow settles on upward faces, as it does on the ground.
 function settle(shader){
  shader.uniforms.snowfall=snowfall;shader.uniforms.wetness=wetness
@@ -87,10 +127,10 @@ function settle(shader){
   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),wetness*smoothstep(-.1,.7,vUp));`)
 }
-function sway(amount,low){
+function sway(amount,low,leafy=false){
  return s=>{
   s.uniforms.uWind=wind;s.uniforms.walkers=walkers;s.uniforms.snowfall=snowfall
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;uniform vec4 walkers[3];varying vec2 vLoad;').replace('#include <begin_vertex>',`#include <begin_vertex>
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;uniform vec4 walkers[3];varying vec2 vLoad;'+(leafy?'attribute float flut;':'')).replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
     vec3 wo=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
    #else
@@ -99,6 +139,9 @@ function sway(amount,low){
    float sw=min(length(position.xz)*.35+position.y*.25,1.6)*${amount.toFixed(3)};
    transformed.x+=(sin(uWind*1.7+wo.x*.35+wo.z*.21)+.5*sin(uWind*3.9+wo.x*1.3))*sw;
    transformed.z+=sin(uWind*1.3+wo.z*.4)*sw*.7;
+   ${leafy?`// Every leaf trembles on its own, more in a gust.
+   float gust=.35+.65*smoothstep(-.4,1.,sin(dot(wo.xz,vec2(.22,.13))-uWind*1.5));
+   transformed+=normal*flut*gust*.028*sin(uWind*6.3+position.x*37.+position.y*23.+position.z*31.+wo.x);`:''}
    // Snow lies on the upper side of leaves, uneven from plant to plant.
    vLoad=vec2(abs(normal.y),fract(sin(dot(floor(wo.xz*3.),vec2(41.3,289.1)))*43758.5453));
    ${low?`// Stems give way to whoever brushes past.
@@ -164,6 +207,7 @@ export async function loadModels(wanted=names){
    if(/^(slab|edge)_/.test(name))o.geometry.userData.step=true;parts.push({geometry:o.geometry,material:o.material})}})
   items[name]=parts
  }))
+ if(!items.leaves_bamboo)growLeaves()
 }
 const bladeMaterial=bladeLook()
 for(const [name,count,seed] of [['blades_a',90,71],['blades_b',70,917]]){
