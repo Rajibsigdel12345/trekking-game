@@ -1,239 +1,218 @@
 import * as T from 'three'
-import {point,nearest,bearing,route,camps} from './game.js'
+import {point,nearest,bearing,route,camps} from './classic.js'
+import features from './data/valley.json' with {type:'json'}
+import {matrix,instances,wind,board,foundation} from './kit-models.js'
+import {kitT,smooth} from './kit-ground.js'
+import {water} from './materials.js'
+import {riverCell} from './valley.js'
 
-// Local foliage batches are culled together so a dense forest floor doesn't
-// require drawing thousands of distant, subpixel leaves along the entire trek.
-export function wayside(scene,ground,footing,box){
+// Ground cover, laid stones and village walls are planted in short stretches as
+// the trekker approaches and removed again behind, so phones never hold them all.
+const stretch=320
+// Stone steps currently laid out, by unit cell, so feet can land on them.
+const steps=new Map(),stepKey=(x,s)=>Math.floor(x)+4096*Math.floor(s)
+export function stepHeight(x,s){
+ let h=-Infinity
+ for(const t of steps.get(stepKey(x,s))??[]){
+  const dx=x-t.x,ds=s-t.s
+  if(Math.abs(dx*t.cos-ds*t.sin)<t.w&&Math.abs(dx*t.sin+ds*t.cos)<t.d)h=Math.max(h,t.y)
+ }
+ return h
+}
+export function wayside(scene,ground,floorAt,solids){
+ let all
+ const known=()=>all??=solids()
  let seed=8129
  const rand=()=> (seed=seed*16807%2147483647)/2147483647
- const leaves=[],tones=[]
- for(let j=0;j<28;j++){
-  const a=j*2.4,h=.27+rand()*.7,r=rand()*.27,w=.014+.07*rand(),l=.18+rand()*.52
-  const p=(t,b,z)=>[(r+t*l)*Math.sin(a)+b*w*Math.cos(a),z,(r+t*l)*Math.cos(a)-b*w*Math.sin(a)]
-  const base=p(0,0,-.09),mid=p(.39,0,h*.78),tip=p(1,0,h*(.56+rand()*.55))
-  for(const k of [-1,1]){
-   const edge=p(.48,k,h*.69)
-   leaves.push(...base,...edge,...mid,...mid,...edge,...tip)
-   for(const f of [.24,.86,.8,.8,.86,1.16])tones.push(f,f,f)
+ const house=(x,s,m)=>known().some(o=>(o.house||o.kit)&&Math.hypot(o.x-x,o.s-s)<o.r+m)
+ const camp=(x,s,m)=>camps.some(c=>Math.hypot(c.x-x,c.s-s)<m)
+ const bridged=at=>features.bridges.some(([a,b])=>at>a-7&&at<b+7)
+ function plant(from,plants){
+  let n=from*91+7
+  const r=()=>{n|=0;n=n+0x6D2B79F5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+  const R=(a,b)=>a+(b-a)*r(),pick=a=>a[r()*a.length|0],lists={}
+  const add=(k,m)=>(lists[k]??=[]).push(m)
+  const spot=(at,d)=>{const p=point(at),a=bearing(point(at-6),point(at+6));return {x:p.x+d*Math.cos(a),s:p.s-d*Math.sin(a),a}}
+  // Level stone steps. Gentle ground gathers its climb into proper risers.
+  const riser=.15,laid=[]
+  let row=0
+  for(let at=from;at<from+stretch;at+=3.7){
+   const t=kitT(at),p=point(at),q=point(at+8),o=point(at-8),slope=Math.abs(q.h-o.h)/16
+   row++
+   // The last short flight above the bridge has its own slabs.
+   if(bridged(at)||at>1284&&at<1374)continue
+   const mapped=features.stairs.some(([a,b])=>at>=a&&at<=b)||at<192
+   const keep=t<172||mapped?1:t<780?slope>.045?.96:.62:slope>.045?.86:.34
+   if(r()>keep)continue
+   const {x,s,a}=spot(at,0),sin=Math.sin(a),cos=Math.cos(a)
+   const corner=Math.min(1,Math.max(.6,Math.hypot(q.x-o.x,q.s-o.s)*.56))
+   const W=(t<172?2.3:1.85)*corner,base=floorAt(x,s)
+   const y=slope*.46>riser?base+.03:Math.ceil(base/riser)*riser+.01
+   const top=y+(row%3)*.005,step={x,s,sin,cos,w:W/2,d:.25,y:top}
+   laid.push(step)
+   for(let u=Math.floor(x-1.3);u<=x+1.3;u++)for(let v=Math.floor(s-1.3);v<=s+1.3;v++){
+    const k=stepKey(u,v)
+    if(!steps.has(k))steps.set(k,new Set())
+    steps.get(k).add(step)
+   }
+   let u=-W/2
+   while(u<W/2-.15){
+    const w=Math.min(R(.45,.85),W/2-u+.05),m=u+w/2
+    add('slab_'+pick('abcd'),matrix(x+m*cos,top-.05*2.2,s-m*sin,-a+(r()<.5?Math.PI:0),w*.98,2.2,R(.48,.55)))
+    u+=w
+   }
   }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(leaves,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(tones,3))
- geo.computeVertexNormals()
- const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
- mat.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
-   #include <begin_vertex>
-   vec3 base=(modelMatrix*instanceMatrix[3]).xyz;
-   float clearance=smoothstep(1.55,3.1,distance(cameraPosition.xz,base.xz));
-   transformed*=clearance;
-  `)
- }
- const dummy=new T.Object3D(),batches=[]
- for(let d=0;d<route.distanceMeters;d+=320){
-  const dense=d>2100&&d<12500
-  const n=dense?480:270
-  const mesh=new T.InstancedMesh(geo,mat,n)
-  mesh.count=0
-  for(let i=0;i<n;i++){
-   const t=d+rand()*320,p=point(t),a=bearing(p,point(t+8))
-   const distance=(rand()<.5?1:-1)*(1.15+rand()**2*7)
-   const x=p.x+distance*Math.cos(a),s=p.s-distance*Math.sin(a)
-   if(Math.abs(ground(x+.5,s)-ground(x,s))>.5||nearest(x,s).distance<1.04||camps.some(c=>Math.hypot(c.x-x,c.s-s)<3))continue
-   const h=(dense?.42+.93*rand():.14+.45*rand())*Math.min(1,Math.abs(distance)*.46)
-   dummy.position.set(x,ground(x,s)-.04,-s)
-   dummy.scale.set(h*1.16,h,h*1.16)
-   dummy.rotation.y=rand()*6.28;dummy.updateMatrix()
-   mesh.setMatrixAt(mesh.count,dummy.matrix)
-   const color=new T.Color().setHSL((dense?.235:.195)+rand()*.057,.36+rand()*.29,.17+rand()*.16,T.SRGBColorSpace)
-   mesh.setColorAt(mesh.count++,color)
+  for(let at=from;at<from+stretch;at+=5)for(const side of [-1,1]){
+   const t=kitT(at)
+   if(bridged(at)||r()<(t<172?.75:t<760?.3:.72))continue
+   const {x,s}=spot(at,side*R(1.25,1.55))
+   if(nearest(x,s).distance>1.15&&!camp(x,s,3.4))add('edge_'+pick('ab'),matrix(x,ground(x,s)+R(.02,.1),s,R(0,6),R(.3,.6),R(.2,.38),R(.26,.42)))
   }
-  mesh.receiveShadow=true
-  mesh.computeBoundingSphere()
-  scene.add(mesh);batches.push(mesh)
+  // Low terrace walls through the village.
+  if(from<960)for(let at=Math.max(from,70);at<Math.min(from+stretch,900);at+=15.6){
+   const {x,s,a}=spot(at,-2.35),e=spot(at+7,-2.35),b=spot(at-7,-2.35)
+   if(house(x,s,.6)||nearest(x,s).distance<2.1||camp(x,s,6)||Math.abs(ground(e.x,e.s)-ground(b.x,b.s))>1.1)continue
+   const tilt=Math.atan2(ground(e.x,e.s)-ground(b.x,b.s),Math.hypot(e.x-b.x,e.s-b.s))
+   // Seven metres of wall must not run across a bend in the path.
+   const clear=[-3.4,-2.3,-1.2,0,1.2,2.3,3.4].every(k=>nearest(x+Math.sin(a)*k,s+Math.cos(a)*k).distance>1.35)
+   if(clear)add('dry_wall',matrix(x,Math.min(ground(x,s),ground(e.x,e.s),ground(b.x,b.s))-.25,s,Math.PI/2-a,1,1,1,0,tilt*.5))
+   const m=spot(at,-3.1)
+   if(r()<.6)add('marigold',matrix(m.x,ground(m.x,m.s),m.s,R(0,6),R(.8,1.35)))
+   const f=spot(at+4,R(2.1,2.9))
+   if(r()<.6&&!house(f.x,f.s,.1)&&!camp(f.x,f.s,3))add('marigold',matrix(f.x,ground(f.x,f.s),f.s,R(0,6),R(.7,1.25)))
+  }
+  const cover=(count,k,spread,chance,low=1.6)=>{
+   for(let i=0;i<count;i++){
+    const at=from+r()*stretch,t=kitT(at),d=(r()<.5?-1:1)*(low+r()**1.8*spread),keep=r()<chance(t),turn=R(0,6),size=R(.65,1.35)
+    const {x,s}=spot(at,d)
+    if(!keep||nearest(x,s).distance<low-.15||house(x,s,-.4)||camp(x,s,3.6)||riverCell(x,s)&&ground(x+1,s)-ground(x,s)>.4)continue
+    const near=nearest(x,s).distance
+    add(typeof k==='function'?k():k,matrix(x,ground(x,s)-.02,s,turn,size*Math.min(1,.45+near*.2)))
+   }
+  }
+  const woods=t=>smooth(168,200,t)*smooth(770,715,t)
+  cover(plants*.55,()=>'fern_'+pick('ab'),13,t=>woods(t)*.95)
+  cover(plants,'grass_tuft',15,t=>smooth(800,760,t)*(t<175?.9:.5))
+  cover(plants*1.1,'tussock',26,t=>smooth(712,770,t)*(1-smooth(860,1010,t)*.72))
+  cover(plants*.3,'shrub',34,t=>t>770?0:(t<172?.5:1)*(1-smooth(660,770,t)*.8),2.8)
+  const group=new T.Group()
+  for(const [k,m] of Object.entries(lists))for(const mesh of instances(k,m,{shadow:/dry|edge|marigold/.test(k)}))group.add(mesh)
+  group.userData.steps=laid
+  scene.add(group)
+  return group
  }
+ const patches=[]
+ for(let from=0;from<route.distanceMeters;from+=stretch)patches.push({from,middle:point(from+stretch/2),group:null})
 
- // Painted trail arrows have transparent backgrounds so the rock stays visible.
- function marker(painted){
-  const canvas=document.createElement('canvas')
-  canvas.width=512;canvas.height=128
-  const ctx=canvas.getContext('2d')
-  if(!painted){
-   ctx.fillStyle='#215473';ctx.fillRect(0,0,512,128)
-   ctx.strokeStyle='#81a9af';ctx.strokeRect(6,6,500,116)
+ // Small kit boards point the way between the camps.
+ for(const at of [282,780,1550,2050,4170,5180,6800,8230,9710,11210,12620,14980,16600,18360,20050]){
+  const p=point(at),a=bearing(point(at-5),point(at+5)),x=p.x+2.15*Math.cos(a),s=p.s-2.15*Math.sin(a)
+  board(scene,'WAY TO ABC \u2191',((route.distanceMeters-at)/1000).toFixed(1)+' km',x,ground(x,s),s,-a,.42,'Annapurna trail')
+ }
+ let detail=0
+ return (x,s,scale)=>{
+  const plants=scale>1?460:scale===1?380:scale>.8?240:120,reach=scale<.8?46:64
+  if(plants!==detail){
+   detail=plants
+   for(const p of patches)if(p.group){clear(p);p.group=null}
   }
-  ctx.fillStyle='#fff4d8'
-  ctx.font='bold 72px sans-serif'
-  ctx.fillText('WAY TO ABC',22,90,382)
-  ctx.beginPath();ctx.moveTo(416,59);ctx.lineTo(455,14);ctx.lineTo(494,59);ctx.lineTo(466,59);ctx.lineTo(466,110);ctx.lineTo(444,110);ctx.lineTo(444,59);ctx.fill()
-  ctx.globalCompositeOperation='destination-out'
-  for(let i=0;i<3400;i++)ctx.fillRect(rand()*512,rand()*128,rand()*3,rand()*4)
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  return new T.MeshBasicMaterial({map,transparent:true,opacity:painted?.78:.96,depthWrite:false})
- }
- const blue=marker(false),chalk=marker(true)
- for(const at of [38,282,780,1550,2050,4170,5180,6800,8230,9710,11210,12620,14980,16600,18360,20050]){
-  const p=point(at),a=bearing(point(at-5),point(at+5))
-  const painted=at<1900||at===6800
-  const r=painted?0:1.39
-  const x=p.x+r*Math.cos(a),s=p.s-r*Math.sin(a),y=footing(x,s)
-  const sign=new T.Mesh(new T.PlaneGeometry(1.12,.28),painted?chalk:blue)
-  sign.rotation.set(painted?-Math.PI/2:0,-a,0,'YXZ')
-  if(!painted){
-   box(0x53372a,x,y+.76,s,.072,1.58,.072,-a)
-   box(0x214559,x,y+1.4,s,1.15,.31,.11,-a)
+  // One new stretch per frame keeps walking smooth.
+  let budget=1
+  for(const p of patches){
+   const d=Math.hypot(p.middle.x-x,p.middle.s-s)
+   if(!p.group&&d<reach&&(budget-->0||d<30))p.group=plant(p.from,plants)
+   else if(p.group&&d>reach+30){clear(p);p.group=null}
   }
-  sign.position.set(x-(painted?0:.061)*Math.sin(a),y+(painted?.016:1.4),-s+(painted?0:.061)*Math.cos(a))
-  scene.add(sign)
  }
- const eye=new T.Vector3()
- return (x,s)=>{
-  eye.set(x,ground(x,s),-s)
-  for(const m of batches)m.visible=m.boundingSphere.distanceToPoint(eye)<75
- }
+ function clear(p){
+  for(const t of p.group.userData.steps)for(let u=Math.floor(t.x-1.3);u<=t.x+1.3;u++)for(let v=Math.floor(t.s-1.3);v<=t.s+1.3;v++){
+   const k=stepKey(u,v),cell=steps.get(k)
+   if(cell?.delete(t)&&!cell.size)steps.delete(k)
+  }
+  scene.remove(p.group);for(const m of p.group.children)m.dispose()}
 }
 
-// Sag the ropes between posts and give each fabric panel a different fold.
+// The kit's prayer flags: sagging cords with small cloths that move in the wind.
 export function bunting(scene){
- const xyz=[],rgb=[],lines=[]
- const palette=[0x266aa5,0xf2e9cd,0xb3332c,0x209475,0xf4b83c]
+ const pos=[],col=[],flutter=[],idx=[],cords=[]
+ const palette=['#23539B','#DAD7CD','#B02A2C','#2F7A46','#D9A82B'].map(c=>new T.Color(c))
  function strand(a,b,sag){
-  const n=Math.ceil(a.distanceTo(b)/.36)
-  function vertex(f){
-   const p=a.clone().lerp(b,f)
-   p.y-=4*sag*f*(1-f)
-   return p
-  }
+  const n=Math.max(4,Math.round(a.distanceTo(b)/.34))
+  const at=u=>a.clone().lerp(b,u).setY(a.y+(b.y-a.y)*u-4*sag*u*(1-u))
   for(let i=0;i<n;i++){
-   const left=vertex(i/n),right=vertex((i+1)/n)
-   lines.push(...left.toArray(),...right.toArray())
-   const c=new T.Color(palette[i%5]).multiplyScalar(.84+.15*Math.sin(63*i))
-   const height=.34+.065*Math.cos(i*39)
-   function cloth(u,v){
-    const p=left.clone().lerp(right,u*.9)
-    p.y-=v*height
-    p.x+=v*(.11+.058*Math.sin(i+u*6))
-    p.z+=v*(.085*Math.sin(i*7+u*4))
-    return p.toArray()
+   const p0=at((i+.05)/n),p1=at((i+.95)/n),c=palette[i%5],f=.8+.2*Math.sin(i*7.3),first=pos.length/3
+   for(let r=0;r<=2;r++)for(let k=0;k<=2;k++){
+    const p=p0.clone().lerp(p1,k/2)
+    pos.push(p.x,p.y-r*.14,p.z);col.push(c.r*f,c.g*f,c.b*f);flutter.push(r/2,i*1.7+k*.9)
    }
-   for(let j=0;j<3;j++){
-    const u=j/3,v=(j+1)/3
-    for(const p of [cloth(u,0),cloth(u,1),cloth(v,0),cloth(v,0),cloth(u,1),cloth(v,1)]){
-     xyz.push(...p);rgb.push(c.r,c.g,c.b)
-    }
-   }
+   for(let r=0;r<2;r++)for(let k=0;k<2;k++){const q=first+r*3+k;idx.push(q,q+3,q+1,q+1,q+3,q+4)}
   }
+  for(let i=0;i<24;i++)cords.push(...at(i/24).toArray(),...at((i+1)/24).toArray())
  }
  function finish(){
   const rope=new T.BufferGeometry()
-  rope.setAttribute('position',new T.Float32BufferAttribute(lines,3))
-  scene.add(new T.LineSegments(rope,new T.LineBasicMaterial({color:0x443833})))
-  const cloth=new T.BufferGeometry()
-  cloth.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  cloth.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  cloth.computeVertexNormals()
-  scene.add(new T.Mesh(cloth,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})))
+  rope.setAttribute('position',new T.Float32BufferAttribute(cords,3))
+  scene.add(new T.LineSegments(rope,new T.LineBasicMaterial({color:'#b9b3a4'})))
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(col,3))
+  g.setAttribute('sway',new T.Float32BufferAttribute(flutter,2))
+  g.setIndex(idx);g.computeVertexNormals()
+  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9})
+  mat.onBeforeCompile=s=>{
+   s.uniforms.uWind=wind
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 sway;uniform float uWind;').replace('#include <begin_vertex>','#include <begin_vertex>\nfloat sw=sin(uWind*3.1+sway.y)*.09+sin(uWind*1.3+sway.y*.23)*.10+.05;transformed.x+=sw*sway.x;transformed.z+=sw*.8*sway.x;transformed.y+=abs(sw)*.35*sway.x;')
+  }
+  const cloth=new T.Mesh(g,mat)
+  cloth.castShadow=true
+  scene.add(cloth)
  }
  return {strand,finish}
 }
 
-// Build trail-facing tea houses in the local frame of each camp.
-export function lodge(camp,k,angle,ground,box,objects,flags){
+// Kit lodges face the trail at each camp, inside the game's existing footprints.
+export function lodge(camp,k,angle,ground,box,objects,flags,put){
  const dx=Math.cos(angle),ds=-Math.sin(angle)
  const x=camp.x+dx*k*9,s=camp.s+ds*k*9
  if(nearest(x,s).distance<5.9)return
  const y=camp.at===0?ground(x,s):ground(camp.x,camp.s)
- const alpine=camp.at>17500,half=alpine?5.4:3.55
- const roof=alpine?(k===1?0x8b3932:0xa94535):k>0?0x376777:0x39474e
- const pos=(u,h,v)=>new T.Vector3(x+dx*u+ds*v,y+h,-s-ds*u+dx*v)
- function part(c,u,h,v,w,b,d,roll=0){
-  const p=pos(u,h,v)
-  box(c,p.x,p.y,-p.z,w,b,d,-angle,roll)
- }
+ // The guide stands on the right at Chhomrong, so that lodge is drawn further back.
+ const back=camp.at===0&&k>0?2.6:0,X=x+dx*k*back,S=s+ds*k*back
+ const pos=(u,h,v)=>new T.Vector3(X+dx*u+ds*v,y+h,-S-ds*u+dx*v)
  objects.push({x,s,r:4.4,house:true})
- part(0x686561,0,-2.32,0,5.76,5.5,half*2+.13)
- part(0xdcd3bc,0,1.61,0,5.65,2.42,half*2)
- for(const side of [-1,1]){
-  part(roof,side*1.65,3.26,0,3.49,.14,half*2+1.22,-side*.31)
-  for(let j=-half-.4;j<=half+.4;j+=.32)part(roof,side*1.65,3.35,j,3.49,.05,.037,-side*.31)
-  part(0x27617b,side*2.84,2.62,0,.1,.18,half*2)
-  part(0x27617b,side*2.84,.48,0,.1,.16,half*2)
-  for(let j=1;j<=Math.floor(half/1.52);j++){
-   const v=j*side*1.52
-   part(0x235677,-k*2.85,1.61,v,.13,1.32,1.29)
-   part(0x426270,-k*2.93,1.61,v,.05,1.14,1.13)
-   part(0x8ec4ca,-k*2.98,1.61,v,.04,1.14,.05)
-   part(0x8ec4ca,-k*2.98,1.86,v,.04,.06,1.14)
-  }
-  for(let j=0;j<7;j++)part(0xaeb1a8,0,2.84+j*.14,side*half,5.6-j*.79,.16,.12)
-  for(const u of [-1.43,0,1.43]){
-   part(0x215671,u,1.55,side*(half+.04),1.12,1.32,.13)
-   part(0x577a84,u,1.55,side*(half+.12),.91,1.11,.06)
-  }
- }
- part(0x20526c,-k*2.91,1.25,0,.18,2.42,1.27)
- part(0x54301e,-k*3,1.17,0,.1,2.23,1.02)
- part(0x716960,-k*3.36,.08,0,.94,.19,1.61)
- part(0x444b4d,k*1.25,3.85,1.9,.23,1.74,.23)
- part(0x292d32,k*1.25,4.78,1.9,.4,.09,.4)
- for(const v of [-half+.3,half-.3]){
-  part(0x54301e,-k*3.87,1.34,v,.115,2.83,.115)
- }
- if(alpine)flags.strand(pos(-k*3.87,2.66,-half+.3),pos(-k*3.87,2.66,half-.3),.44)
- else{
-  part(0x38585f,-k*3.48,2.76,0,1.56,.1,half*2+.75,k*.11)
-  for(const v of [-2,2]){
-   part(0x633524,-k*3.49,.49,v,.49,.12,1.86)
-   for(const a of [-.68,.68])part(0x53372a,-k*3.49,.25,v+a,.32,.48,.09)
-  }
- }
+ const alpine=camp.at>17500,turn=-angle-k*Math.PI/2
+ const [name,wide,half]=camp.at>20000?['lodge_red',.68,5.7]:alpine?['lodge_blue',.74,5.5]:camp.at===0&&k<0?['house_a',.88,4]:['lodge_teal',.82,4]
+ put(name,matrix(X,y+.06,S,turn,wide,1,1),900)
+ // Stone footing where the ground falls away under the plinth.
+ foundation(ground,box,X,y-.1,S,6.7,half*2,-angle)
+ const prop=(name,u,v,r=0)=>{const p=pos(-k*u,0,v);put(name,matrix(p.x,ground(p.x,-p.z),-p.z,turn+r),120)}
+ if(k>0){prop('bench',4.35,-half*.5);prop('doko',4.3,half*.3)}
+ else prop('firewood',4.3,half*.55,Math.PI/2)
+ if(alpine)flags.strand(pos(-k*3.95,3,-half+.3),pos(-k*3.95,3,half-.3),.35)
 }
 
-// Small braided hillside falls on the approach to Himalaya. Their position
-// and widths are scenic approximations, independent of the OSM river network.
+// Kit waterfalls on the approach to Himalaya.
 export function cascades(scene,ground){
  const center=point(10850),angle=.96,dx=Math.cos(angle),ds=-Math.sin(angle)
  const xyz=[],uv=[],indices=[]
- const clock={value:0}
- for(let stream=0;stream<11;stream++){
-  const base=xyz.length/3
-  for(let i=0;i<=190;i++){
-   const r=3+i*.21
-   const f=stream*2.57
-   const v=(stream-5)*(1.65-.028*r)+.53*Math.sin(r*.41+f)+.17*Math.sin(r*1.11+f)
-   const width=(.13+.095*Math.sin(f)+.07*Math.cos(r*.77+f))*(1.7-i/220)
-   for(const side of [-1,1]){
-    const u=v+side*width
-    const x=center.x-dx*r-ds*u,s=center.s-ds*r+dx*u
-    xyz.push(x,ground(x,s)+.08,-s)
-    uv.push(side,r)
+ for(const [offset,wide,from,wob] of [[-8,.45,6,1],[-5.6,.8,5,2],[-3.4,.4,7,3],[-1,.95,5,4],[1.4,.5,6,7],[3.9,.75,6,5],[6.6,.4,5,8],[8.6,.65,6,6]]){
+  const first=xyz.length/3
+  for(let i=0;i<=120;i++){
+   const r=from+i*.42
+   const v=offset*(1.15-.008*r)+Math.sin(r*.23+wob)*.8+Math.sin(r*.71+wob*3)*.25
+   const w=wide*(1.2-.6*i/120+.2*Math.sin(i*.14+wob))
+   for(let c=0;c<=4;c++){
+    const side=c/2-1,u=v+side*w,x=center.x-dx*r-ds*u,s=center.s-ds*r+dx*u
+    xyz.push(x,ground(x,s)+.16,-s);uv.push(side*1.08,-r)
    }
-   const a=base+2*i
-   if(i)indices.push(a-2,a-1,a,a,a-1,a+1)
+   if(i)for(let c=0;c<4;c++){const a=first+i*5+c;indices.push(a-5,a-4,a,a,a-4,a+1)}
   }
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- g.setIndex(indices)
- const m=new T.ShaderMaterial({
-  transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:clock},
-  vertexShader:`varying vec2 v;
-   void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec2 v; uniform float time;
-   void main(){
-    float f=v.y+time*3.8;
-    float foam=.62+.17*sin(f*7.+v.x*3.)+.13*sin(f*13.-v.x*5.);
-    float a=(1.-smoothstep(.28,1.,abs(v.x)))*smoothstep(3.,7.,v.y)*(1.-smoothstep(32.,43.,v.y));
-    gl_FragColor=vec4(.77,.91,1.,a*foam);
-    #include <colorspace_fragment>
-   }`
- })
- const falls=new T.Mesh(g,m)
- falls.onBeforeRender=()=>{clock.value=performance.now()*.001}
- scene.add(falls)
+ g.setIndex(indices);g.computeVertexNormals()
+ scene.add(new T.Mesh(g,water(true)))
 }
 
 // Soft valley cloud banks stay below the high ridges.
@@ -260,12 +239,13 @@ export function cloudBanks(scene){
    scene.add(mist);banks.push({mist,x})
   }
  }
- return (pos,air,time,enabled)=>{
+ return (pos,air,time,enabled,tint)=>{
   for(const {mist,x} of banks){
    mist.position.x=x+6*Math.sin(time*.033+x)
    const distance=mist.position.distanceTo(pos)
    mist.visible=enabled&&distance>20&&distance<350
-   mist.material.opacity=T.MathUtils.smoothstep(distance,20,64)*(air.night?.09:.36+.04*air.w)
+   mist.material.color.copy(tint)
+   mist.material.opacity=T.MathUtils.smoothstep(distance,20,64)*(air.night?.06:.2+.05*air.w)
   }
  }
 }

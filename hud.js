@@ -1,7 +1,6 @@
 import mapped from './data/sites.json' with {type:'json'}
 import {landmarks} from './landmarks.js'
-import {point} from './geography.js'
-﻿import {user,route,stops,trail,camps,coordinates,aim} from './game.js'
+﻿import {kit,user,route,stops,trail,camps,coordinates,aim,point} from './game.js'
 import {rank,levels} from './campaign.js'
 const el=id=>document.getElementById(id)
 const meters=[
@@ -25,6 +24,7 @@ export function hud(p,c,energy,yaw){
  }
  m.beginPath()
  for(const t of trail)m.lineTo(x(t.x),y(t.s))
+ if(kit?.side)kit.side.forEach((t,i)=>i?m.lineTo(x(t.x),y(t.s)):m.moveTo(x(t.x),y(t.s)))
  m.strokeStyle='#12191b';m.lineWidth=9;m.stroke()
  m.strokeStyle='#ffe593';m.lineWidth=4;m.stroke()
  if(!p.visiting&&p.next<stops.length){
@@ -39,7 +39,24 @@ export function hud(p,c,energy,yaw){
  m.beginPath();m.moveTo(0,-18);m.lineTo(-12,12);m.lineTo(0,7);m.lineTo(12,12);m.closePath()
  m.strokeStyle='#101724';m.lineWidth=5;m.stroke();m.fillStyle='#ffc41e';m.fill();m.restore()
 }
+// Kit trails run nearly straight, so their map is the kit's height profile.
+function profileMap(p){
+ const last=route.distanceMeters,hs=trail.map(t=>t.h),low=Math.min(...hs),high=Math.max(...hs)
+ const x=at=>30+at/last*392,y=h=>250-(h-low)/(high-low)*118
+ const line=trail.filter(t=>t.at<=last).map(t=>x(t.at).toFixed(1)+','+y(t.h).toFixed(1)).join(' ')
+ const marks=camps.map((t,i)=>{
+  const color=i<=p.next?'#65e5ba':'#ffd47e',h=point(t.at).h
+  return `<g data-camp="${i}" role="button" tabindex="0" aria-label="Visit ${t.name}"><circle cx="${x(t.at)}" cy="${y(h)}" r="11" fill="transparent"/><circle cx="${x(t.at)}" cy="${y(h)}" r="4" fill="${color}"/>
+  <text transform="translate(${x(t.at)+3} ${y(h)-10}) rotate(-52)" fill="${color}">${t.short}</text></g>`
+ }).join('')
+ return `<b>NEPAL &nbsp; / &nbsp; ANNAPURNA</b><br>${Math.round(p.at)} of ${Math.round(last)} m &middot; ${coordinates(p)}
+ <svg viewBox="0 40 460 240" style="display:block;width:100%;margin:12px 0;background:#10292c;border-radius:10px;font:12px system-ui" aria-label="Trail height profile">
+ <polygon points="30,266 ${line} 422,266" fill="#ffd47e22"/><polyline points="${line}" fill="none" stroke="#ffd47e" stroke-width="2.5" stroke-linejoin="round"/>
+ ${marks}<circle pointer-events="none" cx="${x(Math.min(last,p.at))}" cy="${y(point(p.at).h)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
+ Select a stop to explore it. Your trek stays paused. Blue marks your position.<br><small>Shortened trail &middot; Approximate altitudes &middot; For play only</small>`
+}
 export function atlasMap(p){
+ if(kit)return profileMap(p)
  const x=t=>42+t.x*.206,y=t=>355-t.s*.206
  const line=trail.map(t=>x(t).toFixed(1)+','+y(t).toFixed(1)).join(' ')
  const labels=camps.map((t,i)=>{

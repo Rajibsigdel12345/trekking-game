@@ -27,7 +27,8 @@ export function steer(m,dt,facing,angle,target){
 
 // Each half cycle ends in a contact. Blend forward, lateral and reverse
 // step lengths across walk/run speeds in the rotating character frame.
-export function gait(m,dt,p,facing,dx,ds,sprint,surface){
+// size: how tall the walker is next to the trekker.
+export function gait(m,dt,p,facing,dx,ds,sprint,surface,size=1){
  const sin=Math.sin(facing),cos=Math.cos(facing)
  const dist=Math.hypot(dx,ds),speed=dist/dt
  const run=smoothstep(speed,1.6,5.8)
@@ -47,7 +48,9 @@ export function gait(m,dt,p,facing,dx,ds,sprint,surface){
  }else m.settle=null
  const contact=Math.floor(m.phase)!==Math.floor(prev)
  if(contact)m.starting=false
+ m.landed=0
  const support=Math.floor(m.phase)%2?1:-1
+ if(contact)m.landed=support
  const u=m.phase%1
  m.time+=dt
  m.weight=damp(m.weight??0,clamp(speed/.9+pivot*.15,0,1),14,dt)
@@ -58,7 +61,7 @@ export function gait(m,dt,p,facing,dx,ds,sprint,surface){
  m.sway=damp(m.sway,m.wave*.012,9,dt)
  m.fov=damp(m.fov,sprint?run*3:0,5,dt)
  const base=surface(p.x,p.s)
- let hip=base+.87
+ let hip=base+.87*size
  for(const side of [-1,1]){
   const stance=side===support
   const travel=lerp(.5,.22,run)
@@ -91,7 +94,7 @@ export function gait(m,dt,p,facing,dx,ds,sprint,surface){
   const X=foot.x-p.x,S=foot.s-p.s
   foot.cross=X*cos-S*sin-side*.104
   foot.reach=X*sin+S*cos
-  hip=Math.min(hip,foot.y+.095+Math.sqrt(Math.max(.31,.793**2-foot.cross**2-foot.reach**2)))
+  hip=Math.min(hip,foot.y+.095*size+Math.sqrt(Math.max(.31*size*size,(.793*size)**2-foot.cross**2-foot.reach**2)))
  }
  m.hip=Math.min(hip,damp(m.hip??hip,hip,18,dt))
  m.height=m.hip-base-.025*Math.abs(m.shift)-.018*m.weight*(1-smoothstep(u,0,.42))

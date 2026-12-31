@@ -1,13 +1,34 @@
 ﻿import {camps} from './geography.js'
 import {Vector3} from 'three'
 
-// Summit grid points in the same east/north frame as massif.js.
-const views=[
- {camp:6,title:'Machhapuchhre Base Camp',yaw:2.22,tilt:.39,width:.98,peaks:[['Machhapuchhre',6993,1568,1104]]},
- {camp:7,title:'Annapurna Sanctuary',yaw:-1.17,tilt:.22,width:1.52,peaks:[['Annapurna South',7219,-144,1384],['Annapurna I',8091,112,2464]]},
- {camp:7,title:'South face from Annapurna Base Camp',yaw:-.62,tilt:.31,width:.95,peaks:[['Annapurna I',8091,112,2464]]}
+// Kit summits in the game's east/north frame: name, real elevation, x, s, scene height.
+const south=['Annapurna South',7219,-1394,1174,1449],main=['Annapurna I',8091,-1058,3747,1885],fish=['Machhapuchhre',6993,2821,976,1205]
+const classicViews=[
+ {camp:6,title:'Machhapuchhre Base Camp',yaw:1.85,tilt:.34,width:.98,peaks:[fish]},
+ {camp:7,title:'Annapurna Sanctuary',yaw:-1.22,tilt:.3,width:1.6,peaks:[south,main]},
+ {camp:7,title:'South face from Annapurna Base Camp',yaw:-.7,tilt:.38,width:.95,peaks:[main]}
 ]
-export function lookout(camera){
+// Kit trails: summits in the kit's own metres, seen from their camps.
+function kitViews({id,camps,ground}){
+ const look=(camp,title,width,peaks)=>{
+  const eye={x:camp.x,s:camp.s,y:ground(camp.s)+9},mid=k=>peaks.reduce((n,p)=>n+p[k],0)/peaks.length
+  const far=Math.hypot(mid(2)-eye.x,mid(3)-eye.s)
+  return {eye,title,width,peaks,yaw:Math.atan2(mid(2)-eye.x,mid(3)-eye.s),tilt:Math.atan2(mid(4)-eye.y,far)*.72}
+ }
+ const at=name=>camps.find(c=>c.name===name)
+ if(id==='north'){
+  const main=['Annapurna I',8091,1197,3189,1952]
+  return [look(at('Panchakunda Lake'),'Panchakunda Lake',1.3,[main]),look(camps.at(-1),'North Annapurna Base Camp',1,[main])]
+ }
+ if(id==='tilicho'){
+  const main=['Tilicho Peak',7134,-940,1860,1122]
+  return [look(camps.at(-1),'Tilicho Lake',1.2,[main]),look(at('Tilicho Base Camp'),'Tilicho Base Camp',1,[main])]
+ }
+ const south=['Annapurna South',7219,-2147,616,1423],main=['Annapurna I',8091,-1811,3189,1859],fish=['Machhapuchhre',6993,2068,418,1179]
+ return [look(at('Machhapuchhre Base Camp'),'Machhapuchhre Base Camp',.98,[fish]),look(camps.at(-1),'Annapurna South',1.1,[south]),look(camps.at(-1),'South face from Annapurna Base Camp',.95,[main])]
+}
+export function lookout(camera,kit){
+ const views=kit?kitViews(kit):classicViews
  const panel=document.createElement('div')
  panel.id='lookout'
  panel.hidden=true
@@ -25,6 +46,23 @@ export function lookout(camera){
   prev.onclick=()=>show((i+views.length-1)%views.length)
   next.onclick=()=>show((i+1)%views.length)
   exit.onclick=()=>show(-1)
+  // Names stand at their summits at once, not only from the next picture on.
+  compose()
+ }
+ function compose(){
+  const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps[camp],y:(camps[camp].h-2160)/8+9}
+  camera.position.set(p.x,p.y,-p.s)
+  camera.rotation.set(tilt,-yaw,0,'YXZ')
+  camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  peaks.forEach(([,,x,s,y],i)=>{
+   const v=new Vector3(x,y,-s).project(camera)
+   const el=panel.children[i]
+   const edge=el.offsetWidth/2+6
+   el.style.left=Math.max(edge,Math.min(innerWidth-edge,(1+v.x)*innerWidth/2))+'px'
+   el.style.top=(1-v.y)*50+'%'
+  })
  }
  return {
   get active(){return index>=0},
@@ -33,20 +71,6 @@ export function lookout(camera){
    if(code==='ArrowRight')show((index+1)%views.length)
    if(code==='ArrowLeft')show((index+views.length-1)%views.length)
   },
-  compose(){
-   const {camp,yaw,tilt,width,peaks}=views[index],p=camps[camp]
-   camera.position.set(p.x,(p.h-2160)/8+9,-p.s)
-   camera.rotation.set(tilt,-yaw,0,'YXZ')
-   camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))
-   camera.updateProjectionMatrix()
-   camera.updateMatrixWorld()
-   peaks.forEach(([,h,x,s],i)=>{
-    const v=new Vector3(x,(h-2160)/8,-s).project(camera)
-    const el=panel.children[i]
-    const edge=el.offsetWidth/2+6
-    el.style.left=Math.max(edge,Math.min(innerWidth-edge,(1+v.x)*innerWidth/2))+'px'
-    el.style.top=(1-v.y)*50+'%'
-   })
-  }
+  compose
  }
 }

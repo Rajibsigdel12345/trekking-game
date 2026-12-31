@@ -1,111 +1,88 @@
-import {surface} from './materials.js'
 import * as T from 'three'
+import {parts,matrix,instances} from './kit-models.js'
+import {kitT,along,fbm} from './kit-ground.js'
 
-// Shared conifer meshes use the same branch positions at both detail levels.
-function pine(detailed,type){
- const vertices=[],colors=[]
- let seed=419+type*37
- const random=()=> (seed=seed*16807%2147483647)/2147483647
- function triangle(a,b,c,color){
-  vertices.push(...a,...b,...c)
-  const rgb=color.toArray()
-  colors.push(...rgb,...rgb,...rgb)
+// Kit trees. Close-up models near the trekker, crossed pictures further away.
+export function forest(scene,trees,ground,point,nearest,length,clear,open){
+ let seed=90211
+ const rnd=()=>(seed=seed*16807%2147483647)/2147483647
+ const pick=a=>a[rnd()*a.length|0]
+ const kinds=t=>t<172?(rnd()<.7?'rhodo':'bamboo'):t<300?pick(['rhodo','rhodo','pine','bamboo']):t<470?pick(['bamboo','bamboo','rhodo','pine','fir']):t<620?pick(['fir','fir','pine','rhodo','bamboo']):pick(['fir','rhodo','fir','pine'])
+ const list=[],distant={pine:new Map(),fir:new Map(),rhodo:new Map()}
+ function grow(x,s,y,t,d,size){
+  let kind=kinds(t)
+  // Broad crowns stay back from the path.
+  if(d<5&&kind==='rhodo')kind=t<470?'bamboo':'fir'
+  const name=kind==='bamboo'?'bamboo':kind==='fir'?'fir_a':kind+(rnd()<.5?'_a':'_b')
+  const tall=kind==='pine'||kind==='fir'
+  const scale=tall?.42+.075*size:.5+.08*size
+  list.push({x,s,d,name,far:kind==='bamboo'?null:'far_'+kind,matrix:matrix(x,y-.12,s,rnd()*6.28,scale)})
  }
- const n=detailed?14:5
- function trunk(i,h){
-  const radius=.022*(1.1-h),angle=i*2*Math.PI/n
-  return [radius*Math.cos(angle),h,radius*Math.sin(angle)]
+ for(const {x,s,y,h} of trees){
+  if(!open(x,s))continue
+  const p=nearest(x,s)
+  grow(x,s,y,kitT(p.at),p.distance,h)
  }
- for(let i=0;i<n;i++){
-  const bark=new T.Color(i%2?0x583a2a:0x654533)
-  triangle(trunk(i,-.055),trunk(i,.96),trunk(i+1,.96),bark)
-  triangle(trunk(i,-.055),trunk(i+1,.96),trunk(i+1,-.055),bark)
+ // Extra trees fill the slopes. They stand beyond the obstacle strip, so movement is unchanged.
+ for(let i=0;i<27000;i++){
+  const at=rnd()*length,t=kitT(at)
+  if(t>742||rnd()<T.MathUtils.smoothstep(t,640,742))continue
+  const p=point(at),a=rnd()*6.283,r=18+rnd()**1.35*290
+  const x=p.x+r*Math.cos(a),s=p.s+r*Math.sin(a),near=along(x,s)
+  if(near.distance<17||near.distance<60&&(nearest(x,s).distance<17||!clear(x,s)))continue
+  if(fbm(x*.02,s*.02,3)<-.22||kitT(near.at)<172&&near.distance<70&&rnd()<.4)continue
+  const y=Math.min(ground(x,s),ground(x+3,s),ground(x,s+3))
+  if(y>150||Math.abs(ground(x+2,s)-ground(x-2,s))>9)continue
+  if(near.distance<60){grow(x,s,y,t,near.distance,2+rnd()*7);continue}
+  let kind=kinds(t)
+  if(kind==='bamboo')kind='rhodo'
+  const cells=distant[kind],key=Math.floor(x/320)+64*Math.floor(s/320)
+  if(!cells.has(key))cells.set(key,[])
+  cells.get(key).push(matrix(x,y-.5,s,rnd()*6.28,.62+rnd()*.5))
  }
- const trunkCount=vertices.length/3
- if(type===3){
-  // Broadleaf oak with offset crown clusters.
-  for(let i=0;i<14;i++){
-   const a=i*2.4,r=.15*(1-i/16),y=.55+.027*i
-   const size=.155+random()*.035
-   const crown=new T.IcosahedronGeometry(size,detailed?1:0)
-   const pos=crown.attributes.position
-   const pt=j=>[r*Math.cos(a)+pos.getX(j),y+pos.getY(j)*.89,r*Math.sin(a)+pos.getZ(j)]
-   for(let j=0;j<pos.count;j+=3)triangle(pt(j),pt(j+1),pt(j+2),new T.Color(0x587534).multiplyScalar(.68+i*.042+.07*Math.sin(j)))
-   crown.dispose()
-  }
- }else for(let layer=0;layer<13;layer++){
-  const base=type===2?.12+layer*.068:.235+layer*.059
-  const count=layer>9?6:10
-  for(let j=0;j<count;j++){
-   const angle=layer*2.39+(j+random()*.35)*Math.PI*2/count
-   const length=(type===1?1.32:type===2?.69:1)*(1-base)*(.21+random()*.12)
-   const h=base+.035*random()
-   const color=new T.Color([0x174534,0x315856,0x133a36][type]).lerp(new T.Color(0x648446),.52*base+random()*.24)
-   const point=(t,side,rise)=>[
-    length*(t*Math.cos(angle)-side*Math.sin(angle)),
-    h+length*(rise-(type===1?.48:.24)*t+.13*t*t),
-    length*(t*Math.sin(angle)+side*Math.cos(angle))]
-   if(!detailed){
-    triangle(point(0,0,.63),point(1,-.26,0),point(.86,.31,0),color)
-    triangle(point(0,0,.63),point(0,0,-.14),point(1,0,0),color)
-    continue
-   }
-   // Layered, folded sprays leave gaps for sunlight between branch tips.
-   const bark=new T.Color(0x513c2f)
-   triangle(point(0,0,.03),point(0,0,-.055),point(.96,0,0),bark)
-   for(let k=0;k<7;k++){
-    const t=k/7,w=.32*(1-t*.75),tip=t+.23
-    const a=point(t,0,.48*(1-t)),b=point(tip,0,.21*(1-t))
-    for(const sign of [-1,1]){
-     const c=point(t+.16,sign*w,-.06),d=point(t+.36,sign*w*.75,-.155)
-     triangle(a,c,b,color)
-     triangle(b,c,d,color.clone().multiplyScalar(.76))
-     triangle(a,d,point(t+.07,sign*w*.48,.15),color.clone().multiplyScalar(1.14))
-    }
-   }
-  }
+ const sparse=[]
+ for(const [kind,cells] of Object.entries(distant))for(const m of cells.values())for(const mesh of instances('far_'+kind,m,{receive:false})){
+  scene.add(mesh);sparse.push([mesh,m.length])
  }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const uv=[]
- for(let i=0;i<vertices.length;i+=3){
-  const [x,y,z]=[vertices[i],vertices[i+1],vertices[i+2]]
-  uv.push(Math.atan2(x,z)/(2*Math.PI)+.5,y*4)
+ const near=new Map(),far=new Map()
+ for(const [store,field] of [[near,'name'],[far,'far']])for(const name of new Set(list.map(t=>t[field])))if(name){
+  const count=list.filter(t=>t[field]===name).length
+  store.set(name,parts(name).map(({geometry,material})=>{
+   const mesh=new T.InstancedMesh(geometry,material,count)
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   mesh.castShadow=store===near;mesh.receiveShadow=store===near
+   // Lists run nearest first, so the shadow pass can stop at the lit area.
+   mesh.onBeforeShadow=()=>{mesh.userData.all=mesh.count;mesh.count=mesh.userData.lit}
+   mesh.onAfterShadow=()=>{mesh.count=mesh.userData.all}
+   scene.add(mesh)
+   return mesh
+  }))
  }
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geo.addGroup(0,trunkCount,0)
- geo.addGroup(trunkCount,vertices.length/3-trunkCount,1)
- geo.computeVertexNormals()
- return geo
-}
-
-export function forest(scene,trees){
- if(!trees.length)return ()=>{}
- const material=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.96})
- const bark=surface("bark_brown_02",.92,{side:T.DoubleSide})
- const meshes=Array.from({length:8},(_,i)=>{
-  const mesh=new T.InstancedMesh(pine(i%2,Math.floor(i/2)),[bark,material],trees.length)
-  mesh.castShadow=mesh.receiveShadow=true
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  scene.add(mesh)
-  return mesh
- })
  let lastX=Infinity,lastS=Infinity,lastScale=0
- return (x,s,scale)=>{
+ return Object.assign((x,s,scale)=>{
   if(Math.hypot(x-lastX,s-lastS)<4&&scale===lastScale)return
+  if(scale!==lastScale)for(const [mesh,n] of sparse)mesh.count=scale<.8?n>>1:n
   lastX=x;lastS=s;lastScale=scale
-  const radius=scale>=1?36:21
-  for(const mesh of meshes)mesh.count=0
-  for(const t of trees){
+  const radius=scale>1?70:scale===1?54:scale>.8?42:30,reach=scale<.8?260:460
+  for(const store of [near,far])for(const meshes of store.values())for(const m of meshes)m.count=m.userData.lit=0
+  const seen=[]
+  for(const t of list){
    const distance=Math.hypot(x-t.x,s-t.s)
-   if(distance>335)continue
-   const mesh=meshes[t.type*2+Number(distance<radius)]
-   mesh.setMatrixAt(mesh.count++,t.matrix)
+   if(distance<reach)seen.push([distance,t])
   }
-  for(const mesh of meshes){
-   mesh.instanceMatrix.needsUpdate=true
-   mesh.computeBoundingSphere()
+  seen.sort((a,b)=>a[0]-b[0])
+  for(const [distance,t] of seen){
+   const close=distance<(t.far?radius:radius*2.2)
+   const meshes=close?near.get(t.name):t.far&&far.get(t.far)
+   if(!meshes)continue
+   for(const m of meshes){m.setMatrixAt(m.count++,t.matrix);if(distance<40)m.userData.lit=m.count}
   }
- }
+  for(const store of [near,far])for(const meshes of store.values())for(const m of meshes){
+   m.visible=m.count>0
+   if(!m.count)continue
+   m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16)
+   m.instanceMatrix.needsUpdate=true
+   m.computeBoundingSphere()
+  }
+ },{trees:list.filter(t=>t.d<45)})
 }
