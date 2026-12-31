@@ -2,4 +2,8 @@
 https://registry.opendata.aws/copernicus-dem/
 Route, watercourses, buildings, sites and ice outlines © OpenStreetMap contributors, ODbL 1.0
 https://www.openstreetmap.org/copyright
-Materials from Poly Haven (CC0). Architecture and vegetation are illustrative.
+Mountain colour contains modified Copernicus Sentinel data 2026.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+Forest and land cover © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0
+https://esa-worldcover.org/
+Materials from Poly Haven (CC0). Architecture and plants beside the path are illustrative.

@@ -1,12 +1,12 @@
 ﻿import {camps,datum,scale} from './geography.js'
 import {Vector3} from 'three'
 
-// Kit summits in the game's east/north frame: name, real elevation, x, s, scene height.
-const south=['Annapurna South',7219,-2788,2348,2898],main=['Annapurna I',8091,-2116,7494,3770],fish=['Machhapuchhre',6993,5642,1952,2410]
+// Summits as they stand in public/land/heights.bin: name, surveyed elevation, x, s, scene height.
+const south=['Annapurna South',7219,-288,2774,1253],main=['Annapurna I',8091,227,4930,1444],fish=['Machhapuchhre',6993,3134,2212,1172]
 const classicViews=[
- {camp:-2,title:'Machhapuchhre Base Camp',yaw:1.85,tilt:.34,width:.98,peaks:[fish]},
- {camp:-1,title:'Annapurna Sanctuary',yaw:-1.22,tilt:.3,width:1.6,peaks:[south,main]},
- {camp:-1,title:'South face from Annapurna Base Camp',yaw:-.7,tilt:.38,width:.95,peaks:[main]}
+ {camp:-2,title:'Machhapuchhre Base Camp',yaw:2.23,tilt:.42,width:.98,peaks:[fish]},
+ {camp:-1,title:'Annapurna Sanctuary',yaw:-1.13,tilt:.33,width:1.6,peaks:[south,main]},
+ {camp:-1,title:'South face from Annapurna Base Camp',yaw:-.61,tilt:.29,width:.95,peaks:[main]}
 ]
 // Kit trails: summits in the kit's own metres, seen from their camps.
 function kitViews({id,camps,ground}){

@@ -5,7 +5,7 @@ import {wayside,bunting,lodge,cascades,stepHeight} from './wayside.js'
 import {bedAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
 import {boxMaterial,matrix,scenery,board} from './kit-models.js'
-import {terrainMaterial,surround,weights,along} from './kit-ground.js'
+import {terrainMaterial,weights,along} from './kit-ground.js'
 import {street} from './kit-village.js'
 import * as T from 'three'
 import {route,point,nearest,clamp,camps,bearing,scale,first,end,datum,span} from './classic.js'
@@ -41,8 +41,7 @@ function vertex(x,s){
   if(channel<8&&p.distance<9&&p.at>1320&&p.at<1490)
    h-=22*(1-T.MathUtils.smoothstep(channel,2,8))*(1-T.MathUtils.smoothstep(p.distance,5,9))
   h=bedAt(x,s,h,p.distance)
-  // Beyond the walkable strip the slopes climb into the kit's mountains.
-  heights.set(key,{y:surround(x,s,(h-datum)/scale),d})
+  heights.set(key,{y:(h-datum)/scale,d})
  }
  return heights.get(key)
 }

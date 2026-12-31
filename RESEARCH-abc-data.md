@@ -68,8 +68,8 @@ Extend the mapped Chhomrong trek down to New Bridge, and let it replace the hand
 
 1. **Complete the trail.** Add New Bridge, Samrung and Jhinu Danda to `data/annapurna.json` (about 3.8 km more), refresh the OSM extract, add southern rows to the grid. Saved progress is measured from Chhomrong, so old saves need shifting.
 2. **Fill the villages.** Real lodge names and positions, bridges and stair sections from OSM.
-3. **Real vegetation.** Bake WorldCover and canopy height into one small mask on the game grid; `forest.js` and the ground weights read it instead of altitude rules.
-4. **Real colour.** Tint ground and far mountains from Sentinel-2, with the snow line from the same scene.
+3. **Real vegetation.** (Built, without canopy height.) Bake WorldCover and canopy height into one small mask on the game grid; `forest.js` and the ground weights read it instead of altitude rules.
+4. **Real colour.** (Built, together with the real mountains.) Tint ground and far mountains from Sentinel-2, with the snow line from the same scene.
 5. **Finer relief (optional).** Blend the 8 m elevation in the upper sanctuary if the tile has data there.
 6. **Retire the old south trail** once the new one passes the walk tests, reusing its shrine, overhang and long bridge models at their real places.
 
