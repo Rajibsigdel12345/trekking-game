@@ -102,3 +102,39 @@ test('uphill shortens steps and stance stays fixed in world space',()=>{
  }
  assert.ok(hill.phase>flat.phase)
 })
+
+import {riding,place,drive,roll,knock} from './riding.js'
+import {gait as paces,plant} from './gaits.js'
+test('rides build speed, coast to a stop, turn within their grip and stay on their springs',()=>{
+ const dt=1/90,ground=(x,s)=>.05*Math.sin(s*1.7)+.03*Math.sin(x*2.3)
+ for(const [kind,target] of [[1,4.6],[2,5.7],[3,8]]){
+  const r=riding();let x=0,s=0,yaw=0
+  const go=(n,angle,speed)=>{for(let i=0;i<n;i++){
+   place(r,kind,x,s,yaw,ground);const was=yaw;yaw=drive(r,dt,kind,yaw,angle,speed)
+   assert.ok(Math.abs(yaw-was)/dt<4.3,'turn rate')
+   assert.ok(Math.abs(yaw-was)/dt*r.v<25,'sideways grip')
+   x+=Math.sin(yaw)*r.v*dt;s+=Math.cos(yaw)*r.v*dt;roll(r,dt,kind,x,s,yaw,r.v*dt,ground)
+   assert.ok(Number.isFinite(r.height)&&Math.abs(r.height-ground(x,s))<.5,'height')
+   for(const c of r.corner)assert.ok(c.sag>-.06&&c.sag<.2,'spring travel '+c.sag)
+  }}
+  go(9,0,target);assert.ok(r.v<target*.4,'no instant speed')
+  go(540,0,target);assert.ok(Math.abs(r.v-target)<.05)
+  go(20,0,0);assert.ok(r.v>0,'rolls on when you let go')
+  go(700,0,0);assert.equal(r.v,0)
+  go(200,0,target);const fast=r.v;knock(r);assert.ok(r.v<fast*.3)
+  go(400,2,target);assert.ok(Math.abs(yaw-2)<.02,'comes round to the new heading')
+ }
+})
+test('planted feet do not slide in any pace',()=>{
+ const spec={size:1,feet:[{x:-.15,z:-.47},{x:.15,z:-.47},{x:-.16,z:.74},{x:.16,z:.74}],beats:[[0,.5,.75,.25],[0,.5,.5,0],[0,.27,.7,0]],duty:[.62,.43,.34],trot:[2.1,2.9],run:[5.9,7.2],stride:v=>1.05+.42*v,lift:[.07,.08,.06],slack:.09,slow:.55}
+ for(const v of [1.4,3.4,8]){
+  const d={x:0,s:0,yaw:0,v,turn:0,trot:0,run:0,go:0,phase:0},dt=1/90;let steps=0
+  plant(d,spec,()=>0)
+  for(let i=0;i<900;i++){
+   d.s+=v*dt;const before=d.feet.map(f=>({...f}));paces(d,spec,dt,()=>0,()=>steps++)
+   d.feet.forEach((f,k)=>{if(!f.air&&!before[k].air){assert.equal(f.s,before[k].s);assert.equal(f.y,0)}assert.ok(f.y>=0)})
+   if(i>200)d.feet.forEach((f,k)=>assert.ok(Math.abs(f.s-d.s+spec.feet[k].z)<1.6,'foot stays near its shoulder'))
+  }
+  assert.ok(steps>20)
+ }
+})

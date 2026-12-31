@@ -11,7 +11,7 @@ const part=()=>({at:0,speed:0})
 export function steady(){
  const height=part(),length=part(),lift=part(),shoulder=part()
  const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
- let x,s,time=0,boom=false
+ let x,s,time=0,boom=false,saddle=null
  const jump=(o,to)=>{o.at=to;o.speed=0}
  function settle(p,ground){
   if(p.x===x&&p.s===s)return
@@ -28,6 +28,8 @@ export function steady(){
   get height(){return height.at},
   // One soft rise and fall in each step.
   bob:walk=>calm?0:.012*Math.sin(Math.PI*walk.phase)**2*(walk.weight??0),
+  // Height of a rider's eyes, eased so that springs and bumps do not shake the view.
+  seat(want){saddle=saddle===null||Math.abs(want-saddle)>.6?want:saddle+(want-saddle)*.12;return saddle},
   // The view arm: its length, how far it lifts over the ground, and the shoulder offset.
   arm(want,hold){
    const dt=time;time=0

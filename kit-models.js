@@ -2,31 +2,34 @@
 // instanced copies that are culled by map cell. Adapted from the kit's models.js.
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {snowfall} from './materials.js'
+import {snowfall,wetness,walkers,lamps} from './materials.js'
 
 export const base='/trail/'
 export const wind={value:0}
 const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b']
 const leaves=/branch|spray|frond|tuft|tussock|marigold|bb_/
 const snowy=/^(paving|rock|slate|roof_.*|wall_dry|rock_pale|concrete|falls_cliff)$/
-const items={},shared={},wettable=[]
+const items={},shared={},wettable=[],lit=[]
 
 // Weather snow settles on upward faces, as it does on the ground.
 function settle(shader){
- shader.uniforms.snowfall=snowfall
+ shader.uniforms.snowfall=snowfall;shader.uniforms.wetness=wetness
  shader.vertexShader='varying float vUp;\n'+shader.vertexShader.replace('#include <defaultnormal_vertex>',`#include <defaultnormal_vertex>
   #ifdef USE_INSTANCING
    vUp=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal).y;
   #else
    vUp=normalize(mat3(modelMatrix)*objectNormal).y;
   #endif`)
- shader.fragmentShader='varying float vUp; uniform float snowfall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+ shader.fragmentShader='varying float vUp; uniform float snowfall,wetness;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  diffuseColor.rgb*=1.-.42*wetness*smoothstep(-.4,.5,vUp);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),snowfall*.85*smoothstep(.4,.85,vUp));`)
+  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),wetness*smoothstep(-.1,.7,vUp));`)
 }
-function sway(amount){
+function sway(amount,low){
  return s=>{
-  s.uniforms.uWind=wind
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;').replace('#include <begin_vertex>',`#include <begin_vertex>
+  s.uniforms.uWind=wind;s.uniforms.walkers=walkers;s.uniforms.snowfall=snowfall
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;uniform vec4 walkers[3];varying vec2 vLoad;').replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
     vec3 wo=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
    #else
@@ -34,9 +37,21 @@ function sway(amount){
    #endif
    float sw=min(length(position.xz)*.35+position.y*.25,1.6)*${amount.toFixed(3)};
    transformed.x+=(sin(uWind*1.7+wo.x*.35+wo.z*.21)+.5*sin(uWind*3.9+wo.x*1.3))*sw;
-   transformed.z+=sin(uWind*1.3+wo.z*.4)*sw*.7;`)
+   transformed.z+=sin(uWind*1.3+wo.z*.4)*sw*.7;
+   // Snow lies on the upper side of leaves, uneven from plant to plant.
+   vLoad=vec2(abs(normal.y),fract(sin(dot(floor(wo.xz*3.),vec2(41.3,289.1)))*43758.5453));
+   ${low?`// Stems give way to whoever brushes past.
+   for(int i=0;i<3;i++){
+    vec3 off=wo-walkers[i].xyz;float d=length(off.xz),k=(1.-smoothstep(walkers[i].w*.35,walkers[i].w,d))*smoothstep(1.7,1.1,off.y)*smoothstep(.02,.35,position.y);
+    if(k>0.){vec3 push=vec3(off.x/max(d,.05),-.55,off.z/max(d,.05))*k*walkers[i].w*.55;
+     #ifdef USE_INSTANCING
+      mat3 im=mat3(instanceMatrix);push=push*im/max(.01,dot(im[0],im[0]));
+     #endif
+     transformed+=push;}
+   }`:''}`)
   // Light passes through leaves; both faces keep the same normal so foliage stays evenly lit.
-  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  s.fragmentShader='varying vec2 vLoad;uniform float snowfall;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),snowfall*smoothstep(.3,.85,vLoad.x)*(.12+.4*vLoad.y));`).replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    #if NUM_DIR_LIGHTS>0
     float back=pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.)*.9+.22;
     reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*back*.2;
@@ -50,19 +65,27 @@ function tune(m){
  if(leaves.test(m.name)){
   const n=m.name
   if(/bamboo/.test(n))m.color.setRGB(.92,1,.62)
+  // Far conifers are dark blue-green, not bleached by the sun.
+  if(/bb_(fir|pine)/.test(n))m.color.setRGB(.86,1,.93)
   m.alphaTest=.38;m.side=T.DoubleSide;m.roughness=.85
-  m.color.multiplyScalar(/marigold/.test(n)?1.15:/bb_/.test(n)?.74:/bamboo|frond/.test(n)?.8:.92)
+  m.color.multiplyScalar(/marigold/.test(n)?1.15:/bb_/.test(n)?.46:/bamboo/.test(n)?.6:/frond/.test(n)?.72:.92)
   const amount=/tuft|tussock|frond|marigold/.test(n)?.07:/spray/.test(n)?.05:/bb_/.test(n)?0:.06
-  m.onBeforeCompile=sway(amount)
-  m.customProgramCacheKey=()=>'leaf'+amount
+  const low=/tuft|tussock|frond|marigold|droop|rhodo_spray|shrub/.test(n)
+  m.onBeforeCompile=sway(amount,low)
+  m.customProgramCacheKey=()=>'leaf'+amount+low
  }else if(snowy.test(m.name)){
   m.onBeforeCompile=settle
   m.customProgramCacheKey=()=>'settle'
   wettable.push([m,m.roughness])
+ }else if(/^(glass|curtain|sign_window)$|^tent_(orange|yellow)|^canvas_(blue|cream|green)/.test(m.name)){
+  // Somebody is home after dark: lamps behind glass and curtains, lanterns in the tents.
+  const tent=/tent|canvas/.test(m.name)
+  m.emissive.set(tent?m.color:'#ff9d45');if(tent&&m.map){m.emissive.set('#ffb765');m.emissiveMap=m.map}
+  m.emissiveIntensity=0;lit.push([m,tent?.55:m.name==='glass'?1.5:.8])
  }
 }
 // Wet stone and roofs take a sheen in the rain.
-export function setWet(wet){for(const [m,dry] of wettable)m.roughness=wet?dry*.5:dry}
+export function setWet(){for(const [m,glow] of lit)m.emissiveIntensity=glow*lamps.value}
 
 export {items as library}
 export async function loadModels(wanted=names){
@@ -71,7 +94,9 @@ export async function loadModels(wanted=names){
  await Promise.all(wanted.map(async name=>{
   const {scene}=await loader.loadAsync(base+'models/'+name+'.glb'),parts=[]
   scene.updateMatrixWorld(true)
-  scene.traverse(o=>{if(o.isMesh){tune(o.material);parts.push({geometry:o.geometry,material:o.material})}})
+  scene.traverse(o=>{if(o.isMesh){tune(o.material);
+   // Laid slabs and the small stones along the path are stepped over.
+   if(/^(slab|edge)_/.test(name))o.geometry.userData.step=true;parts.push({geometry:o.geometry,material:o.material})}})
   items[name]=parts
  }))
 }

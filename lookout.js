@@ -46,6 +46,23 @@ export function lookout(camera,kit){
   prev.onclick=()=>show((i+views.length-1)%views.length)
   next.onclick=()=>show((i+1)%views.length)
   exit.onclick=()=>show(-1)
+  // Names stand at their summits at once, not only from the next picture on.
+  compose()
+ }
+ function compose(){
+  const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps[camp],y:(camps[camp].h-2160)/8+9}
+  camera.position.set(p.x,p.y,-p.s)
+  camera.rotation.set(tilt,-yaw,0,'YXZ')
+  camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  peaks.forEach(([,,x,s,y],i)=>{
+   const v=new Vector3(x,y,-s).project(camera)
+   const el=panel.children[i]
+   const edge=el.offsetWidth/2+6
+   el.style.left=Math.max(edge,Math.min(innerWidth-edge,(1+v.x)*innerWidth/2))+'px'
+   el.style.top=(1-v.y)*50+'%'
+  })
  }
  return {
   get active(){return index>=0},
@@ -54,20 +71,6 @@ export function lookout(camera,kit){
    if(code==='ArrowRight')show((index+1)%views.length)
    if(code==='ArrowLeft')show((index+views.length-1)%views.length)
   },
-  compose(){
-   const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps[camp],y:(camps[camp].h-2160)/8+9}
-   camera.position.set(p.x,p.y,-p.s)
-   camera.rotation.set(tilt,-yaw,0,'YXZ')
-   camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))
-   camera.updateProjectionMatrix()
-   camera.updateMatrixWorld()
-   peaks.forEach(([,,x,s,y],i)=>{
-    const v=new Vector3(x,y,-s).project(camera)
-    const el=panel.children[i]
-    const edge=el.offsetWidth/2+6
-    el.style.left=Math.max(edge,Math.min(innerWidth-edge,(1+v.x)*innerWidth/2))+'px'
-    el.style.top=(1-v.y)*50+'%'
-   })
-  }
+  compose
  }
 }

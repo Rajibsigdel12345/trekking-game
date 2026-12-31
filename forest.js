@@ -16,7 +16,7 @@ export function forest(scene,trees,ground,point,nearest,length,clear,open){
   const name=kind==='bamboo'?'bamboo':kind==='fir'?'fir_a':kind+(rnd()<.5?'_a':'_b')
   const tall=kind==='pine'||kind==='fir'
   const scale=tall?.42+.075*size:.5+.08*size
-  list.push({x,s,name,far:kind==='bamboo'?null:'far_'+kind,matrix:matrix(x,y-.12,s,rnd()*6.28,scale)})
+  list.push({x,s,d,name,far:kind==='bamboo'?null:'far_'+kind,matrix:matrix(x,y-.12,s,rnd()*6.28,scale)})
  }
  for(const {x,s,y,h} of trees){
   if(!open(x,s))continue
@@ -59,7 +59,7 @@ export function forest(scene,trees,ground,point,nearest,length,clear,open){
   }))
  }
  let lastX=Infinity,lastS=Infinity,lastScale=0
- return (x,s,scale)=>{
+ return Object.assign((x,s,scale)=>{
   if(Math.hypot(x-lastX,s-lastS)<4&&scale===lastScale)return
   if(scale!==lastScale)for(const [mesh,n] of sparse)mesh.count=scale<.8?n>>1:n
   lastX=x;lastS=s;lastScale=scale
@@ -84,5 +84,5 @@ export function forest(scene,trees,ground,point,nearest,length,clear,open){
    m.instanceMatrix.needsUpdate=true
    m.computeBoundingSphere()
   }
- }
+ },{trees:list.filter(t=>t.d<45)})
 }

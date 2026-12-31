@@ -143,6 +143,8 @@ export function landscape(scene){
   if(d<16)objects.push({x,s,r:.75,crown})
  }
  const flags=bunting(scene)
+ // Gate and flag posts: thin, but nobody walks or looks through them.
+ const posts=[]
  for(const camp of camps){
   const {x:cx,s:cs,at}=camp
   const angle=bearing(point(at-18),point(at+18))
@@ -152,7 +154,7 @@ export function landscape(scene){
   const top=Math.max(ground(cx,cs),ground(cx+3*dx,cs+3*ds),ground(cx-3*dx,cs-3*ds))+3.7
   for(const k of [-3,3]){
    const x=cx+k*dx,s=cs+k*ds,y=ground(x,s)
-   box('timber',x,(y+top)/2,s,.12,top-y+.4,.12)
+   box('timber',x,(y+top)/2,s,.12,top-y+.4,.12);posts.push({x,s,r:.3,crown:.34,kit:true})
   }
   const post=k=>new T.Vector3(cx+k*dx,top,-cs-k*ds)
   flags.strand(post(-3),post(3),.6)
@@ -163,7 +165,7 @@ export function landscape(scene){
     end.x-=Math.sin(angle)*9;end.z+=Math.cos(angle)*9
     const h=ground(end.x,-end.z)
     end.y=h+1.32
-    box('timber',end.x,h+.68,-end.z,.09,1.46,.09)
+    box('timber',end.x,h+.68,-end.z,.09,1.46,.09);posts.push({x:end.x,s:-end.z,r:.28,kit:true})
     flags.strand(post(3*k),end,.53)
    }
   }
@@ -200,5 +202,5 @@ export function landscape(scene){
  }
  props.finish()
  const canopy=forest(scene,trees,ground,point,nearest,route.distanceMeters,(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
- return {obstacles:objects.concat(added),updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
+ return {trees:canopy.trees,obstacles:objects.concat(added,posts.filter(o=>nearest(o.x,o.s).distance-o.r>2.4)),posts,updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
 }

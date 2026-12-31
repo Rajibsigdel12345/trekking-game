@@ -73,7 +73,9 @@ export function wayside(scene,ground,floorAt,solids){
    const {x,s,a}=spot(at,-2.35),e=spot(at+7,-2.35),b=spot(at-7,-2.35)
    if(house(x,s,.6)||nearest(x,s).distance<2.1||camp(x,s,6)||Math.abs(ground(e.x,e.s)-ground(b.x,b.s))>1.1)continue
    const tilt=Math.atan2(ground(e.x,e.s)-ground(b.x,b.s),Math.hypot(e.x-b.x,e.s-b.s))
-   add('dry_wall',matrix(x,Math.min(ground(x,s),ground(e.x,e.s),ground(b.x,b.s))-.25,s,Math.PI/2-a,1,1,1,0,tilt*.5))
+   // Seven metres of wall must not run across a bend in the path.
+   const clear=[-3.4,-2.3,-1.2,0,1.2,2.3,3.4].every(k=>nearest(x+Math.sin(a)*k,s+Math.cos(a)*k).distance>1.35)
+   if(clear)add('dry_wall',matrix(x,Math.min(ground(x,s),ground(e.x,e.s),ground(b.x,b.s))-.25,s,Math.PI/2-a,1,1,1,0,tilt*.5))
    const m=spot(at,-3.1)
    if(r()<.6)add('marigold',matrix(m.x,ground(m.x,m.s),m.s,R(0,6),R(.8,1.35)))
    const f=spot(at+4,R(2.1,2.9))

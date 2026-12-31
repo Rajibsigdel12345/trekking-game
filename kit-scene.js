@@ -1,12 +1,15 @@
 // Builds a kit trail with the kit's own code (kit/, unchanged) and gives the game
 // its ground, limits and walls. The movement limits follow the kit's player.js.
-import {MeshStandardMaterial} from 'three'
+import {MeshStandardMaterial,ObjectSpaceNormalMap} from 'three'
 import {World,MODEL_NAMES} from './kit/world.js'
 import {Models} from './kit/models.js'
 import {trail as T,height,pathX,pathY,bridgeAt,bridgeY,smooth,START} from './kit/terrain.js'
 import {loadModels,library,base} from './kit-models.js'
-import {snowfall} from './materials.js'
+import {snowfall,settled,rapids} from './materials.js'
 import {kit} from './game.js'
+import {treadGround} from './tracks.js'
+import {crags} from './crags.js'
+import {lakes} from './lake.js'
 
 const detail=scale=>scale<.8?{ground:512,massif:2,plants:190,trees:20,far:130,near:30,treeNear:48}
  :scale<1?{ground:1024,massif:2,plants:300,trees:26,far:200,near:38,treeNear:66}
@@ -27,11 +30,26 @@ export async function kitScene(scene,scale,tell){
   const build=m.onBeforeCompile
   m.onBeforeCompile=s=>{
    build(s);s.uniforms.snowfall=snowfall
-   s.fragmentShader='uniform float snowfall;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),snowfall*.85*smoothstep(.4,.8,normalize(vN).y));
+   s.fragmentShader='uniform float snowfall;\n'+settled+'\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`float powder=laidSnow(vW.xz)*smoothstep(.36,.6,normalize(vN).y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),powder*.95);
     #include <roughnessmap_fragment>`)
+   // Textures that would not show are not read.
+   s.fragmentShader=s.fragmentShader.replace('vec3 n=textureGrad(gNor','vec3 n=length(vW-cameraPosition)>150.?vec3(0.,0.,1.):textureGrad(gNor')
+    .replace('vec3 farC=texture(gFar,vec2(fu.x,1.-fu.y)).rgb','vec3 farC=dist<28.?nearC:textureGrad(gFar,vec2(fu.x,1.-fu.y),vec2(dx.x,-dx.y)/gBox.z,vec2(dy.x,-dy.y)/gBox.z).rgb')
+   treadGround(s)
   }
   m.customProgramCacheKey=()=>'kitground'
  }
+ if(world.riverMat){
+  const m=world.riverMat,build=m.onBeforeCompile
+  m.onBeforeCompile=s=>{build(s);rapids(s)}
+  m.customProgramCacheKey=()=>'rapids'
+ }
+ if(scale>=.8)for(const m of world.own)if(m instanceof MeshStandardMaterial&&m.normalMapType===ObjectSpaceNormalMap){
+  const build=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.onBeforeCompile=s=>{build(s);crags(s)}
+  m.customProgramCacheKey=()=>key+'crags'
+ }
+ scene.userData.lakes=lakes(world,T,{pathX,pathY},scale>=.8)
  // Feet land on the kit's stone steps. Read back where it laid them.
  const slabs=new Map(),cell=(x,s)=>Math.floor(x)+4096*Math.floor(s)
  world.scene.traverse(g=>{
@@ -62,6 +80,22 @@ export async function kitScene(scene,scale,tell){
    if(q.top>y&&q.top<limit&&Math.abs(dx*q.ux+dz*q.uz)<q.w&&Math.abs(dz*q.ux-dx*q.uz)<q.d)y=q.top
   }
   return y
+ }
+ // How much snow lies here, read from the ground the kit laid. Less than nothing on a bridge.
+ const laid=new Map()
+ world.scene.traverse(o=>{
+  const g=o.geometry?.attributes;if(!g?.wb||g.wb.count!==41*59)return
+  laid.set(Math.round(-g.position.getZ(0)),g)
+ })
+ const rows=[...laid.keys()].sort((a,b)=>a-b),first=rows[0],long=rows[1]-rows[0]
+ function snowCover(x,s){
+  if(onBridge(x,s))return -1
+  const t0=first+Math.floor((s-first)/long)*long,g=laid.get(t0)
+  if(!g)return 0
+  const r=Math.max(0,Math.min(40,Math.round((s-t0)/long*40)))*59
+  let c=0;while(c<57&&g.position.getX(r+c+1)<x)c++
+  const k=Math.max(0,Math.min(1,(x-g.position.getX(r+c))/(g.position.getX(r+c+1)-g.position.getX(r+c)))),w=i=>g.wb.getW(r+c)*(1-k)+g.wb.getW(r+c+1)*k
+  return Math.min(1,w()/1.1)
  }
  // Walls push the walker aside.
  function clear(x,s){
@@ -120,7 +154,7 @@ export async function kitScene(scene,scale,tell){
  }
  let last=performance.now()
  return {
-  obstacles:[],floor,footing,blocked,confine,detour,world,
+  obstacles:[],floor,footing,snowCover,blocked,confine,detour,world,
   woods:p=>T.forestAt(p.s)*(bridgeAt(p.s)?.3:1),
   river:p=>T.sound(p.s)[1],
   updateForest(x,s,resolution){

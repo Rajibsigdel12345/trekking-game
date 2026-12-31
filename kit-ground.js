@@ -2,9 +2,11 @@
 // game's route. Walkable heights near the trail still come from the game.
 import * as T from 'three'
 import {camps,trail} from './geography.js'
-import {snowfall} from './materials.js'
+import {snowfall,settled} from './materials.js'
 import features from './data/valley.json' with {type:'json'}
 import {base} from './kit-models.js'
+import {treadGround} from './tracks.js'
+import {crags} from './crags.js'
 
 const {lerp,clamp}=T.MathUtils
 export const smooth=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
@@ -130,6 +132,7 @@ export async function loadGround(px){
    diffuseColor.rgb*=mix(vec3(1.75,1.6,1.3),vec3(1.),smoothstep(.06,.26,diffuseColor.g));
    float gr=texture(uRock,vMapUv*52.).g*.55+texture(uRock,vMapUv.yx*173.).g*.45;
    diffuseColor.rgb*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,diffuseColor.g)*.75);`)
+  if(px>512)crags(s)
  }
  groundLook=new T.MeshStandardMaterial({roughness:.95})
  groundLook.onBeforeCompile=s=>{
@@ -138,39 +141,44 @@ export async function loadGround(px){
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvA=wa*2.;vB=wb*2.;vW=(modelMatrix*vec4(position,1.)).xyz;vN=normal;vTrail=offsetTrail;')
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
    precision highp sampler2DArray; uniform sampler2DArray gCol,gNor; uniform float gS[8]; uniform sampler2D gFar; uniform vec3 gBox; uniform float snowfall;
+   ${settled}
    varying vec4 vA;varying vec4 vB;varying vec3 vW;varying vec3 vN;varying float vTrail; vec3 gN;`)
    .replace('#include <map_fragment>',`
    float w[8]; w[0]=vA.x;w[1]=vA.y;w[2]=vA.z;w[3]=vA.w;w[4]=vB.x;w[5]=vB.y;w[6]=vB.z;w[7]=vB.w;
    vec3 cSum=vec3(0.),nSum=vec3(0.); float tot=0.; vec3 an=abs(normalize(vN)); vec2 xz=vW.xz; vec2 side=an.x>an.z?vec2(vW.z,-vW.y):vec2(vW.x,-vW.y);
-   float ragged=texture(gCol,vec3(xz*.21,0.)).g+texture(gCol,vec3(xz*.53,4.)).g;
+   vec2 dx=dFdx(xz),dy=dFdy(xz);
+   // Textures that would not show are not read.
+   float ragged=vTrail>1.8?.35:textureGrad(gCol,vec3(xz*.21,0.),dx*.21,dy*.21).g+textureGrad(gCol,vec3(xz*.53,4.),dx*.53,dy*.53).g;
    float core=1.-smoothstep(.72,1.3,vTrail+(ragged-.35)*.9);
-   float powder=snowfall*smoothstep(.4,.8,an.y)*mix(1.,.74,core);
+   float powder=laidSnow(vW.xz)*smoothstep(.36,.6,an.y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);
    for(int i=0;i<8;i++)w[i]*=(1.-core);
    if(vW.z>-108.)w[6]+=core;else w[5]+=core;
-   for(int i=0;i<7;i++)w[i]*=1.-powder*.92;
-   w[7]+=powder*1.5;
+   for(int i=0;i<7;i++)w[i]*=1.-powder*.97;
+   w[7]+=powder*1.6;
    vec3 X=vec3(1.,0.,0.),B=vec3(0.,0.,-1.); vec3 Ts=an.x>an.z?vec3(0.,0.,1.):vec3(1.,0.,0.),Bs=vec3(0.,1.,0.);
-   vec2 dx=dFdx(xz),dy=dFdy(xz),sx=dFdx(side),sy=dFdy(side); float steep=smoothstep(.78,.6,an.y);
+   vec2 sx=dFdx(side),sy=dFdy(side); float steep=smoothstep(.78,.6,an.y);
    float dist=length(vW-cameraPosition),wide=smoothstep(30.,130.,dist);
    for(int i=0;i<8;i++){ if(w[i]<.02) continue; float k=1./gS[i]; bool wall=(i<5)&&steep>.5;
     vec2 p=(wall?side:xz)*k, px_=(wall?sx:dx)*k, py_=(wall?sy:dy)*k;
     vec3 c=textureGrad(gCol,vec3(p,float(i)),px_,py_).rgb; vec3 c2=textureGrad(gCol,vec3(p*.21+.37,float(i)),px_*.21,py_*.21).rgb;
     float l=dot(c,vec3(.33)); c=mix(c,c2*(.5+l/(dot(c2,vec3(.33))+.02)*.5),mix(.4,.85,wide));
     // Far off, one average colour instead of a repeating tile.
-    c=mix(c,textureLod(gCol,vec3(p,float(i)),20.).rgb,wide*.8);
-    vec3 n=textureGrad(gNor,vec3(p,float(i)),px_,py_).xyz*2.-1.;
+    if(wide>0.)c=mix(c,textureLod(gCol,vec3(p,float(i)),20.).rgb,wide*.8);
+    vec3 n=dist>85.?vec3(0.,0.,1.):textureGrad(gNor,vec3(p,float(i)),px_,py_).xyz*2.-1.;
     float a=w[i]*(.35+l*1.6); a*=a; tot+=a; cSum+=c*a; nSum+=((wall?Ts:X)*n.x+(wall?Bs:B)*n.y)*a; }
    tot=max(tot,1e-4); float macro=.86+.28*texture(gCol,vec3(vW.xz*.013,4.)).g*2.; vec3 nearC=cSum/tot*macro*1.15;
-   vec2 fu=(vW.xz-gBox.xy)/gBox.z; vec3 farC=texture(gFar,vec2(fu.x,1.-fu.y)).rgb*(.75+.5*dot(nearC,vec3(.9)));
+   vec3 farC=nearC;
+   if(dist>28.){vec2 fu=(vW.xz-gBox.xy)/gBox.z; farC=textureGrad(gFar,vec2(fu.x,1.-fu.y),vec2(dx.x,-dx.y)/gBox.z,vec2(dy.x,-dy.y)/gBox.z).rgb*(.75+.5*dot(nearC,vec3(.9)));
    farC*=mix(vec3(1.75,1.6,1.3),vec3(1.),smoothstep(.06,.26,farC.g));
-   float gr=texture(gCol,vec3(vW.xz/146.,4.)).g*.55+texture(gCol,vec3(vW.zx/44.,4.)).g*.45;
+   float gr=textureGrad(gCol,vec3(vW.xz/146.,4.),dx/146.,dy/146.).g*.55+textureGrad(gCol,vec3(vW.zx/44.,4.),dx.yx/44.,dy.yx/44.).g*.45;
    farC*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,farC.g)*.75);
    // The far picture was painted for higher ground: keep its snow and scree off the low valley sides.
    vec3 turf=nearC*vec3(.95,1.12,.72)*1.25;
-   farC=mix(farC,turf,max(smoothstep(.22,.45,farC.b)*(1.-smoothstep(300.,430.,vW.y)),.8*(1.-smoothstep(70.,190.,vW.y))));
+   farC=mix(farC,turf,max(smoothstep(.22,.45,farC.b)*(1.-smoothstep(300.,430.,vW.y)),.8*(1.-smoothstep(70.,190.,vW.y))));}
    float path=w[5]+w[6]+w[7]; diffuseColor.rgb*=mix(nearC,farC,smoothstep(28.,120.,dist)*(1.-min(path+w[4]*.75*(1.-.7*wide),1.))*.85);
    gN=nSum/tot*(1.-.96*smoothstep(18.,85.,dist));`)
    .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(normalize(normalize(vN)+gN*1.15),0.)).xyz);')
+  treadGround(s)
  }
 }
 export const terrainMaterial=()=>groundLook
