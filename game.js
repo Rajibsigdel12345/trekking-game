@@ -3,9 +3,9 @@ import * as classic from './geography.js'
 export {clamp,bearing} from './geography.js'
 export const user=read(globalThis.localStorage)
 
-// Four treks: the mapped route from Chhomrong and the trail kit's three walks.
+// Four treks: the mapped route from New Bridge and the trail kit's three walks.
 export const treks={
- classic:{name:'Chhomrong to Annapurna Base Camp',about:'The full mapped route, 20.9 km'},
+ classic:{name:'New Bridge to Annapurna Base Camp',about:'The full mapped route by Jhinu and Chhomrong, 24.8 km'},
  south:{name:'Jhinu to Annapurna Base Camp',about:'Long bridge, Jhinu Danda and the stone staircase, 1.4 km'},
  north:{name:'Humkhola to North Annapurna Base Camp',about:'Phutphute Waterfall and Panchakunda Lake, 1.2 km'},
  tilicho:{name:'Khangsar to Tilicho Lake',about:'Tare Gumba, the cliff path, the landslide and the snow plateau, 1.2 km'}
@@ -20,8 +20,8 @@ export const route=kit?.route??routes[0]
 export const reach=kit?60:12
 export const stops=camps.slice(1)
 export function fresh(){
- const {x,s}=kit?camps[0]:{x:0,s:0}
- return {token:crypto.randomUUID(),x,s,at:0,next:0,distance:0,gain:0,time:0}
+ const {x,s,at}=camps[0]
+ return {token:crypto.randomUUID(),x,s,at,next:0,distance:0,gain:0,time:0}
 }
 export function advance(p,x,s,location=nearest(x,s,p.at)){
  if(p.next>=stops.length||location.distance>reach)return

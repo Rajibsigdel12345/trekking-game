@@ -1,9 +1,8 @@
 // The kit's ground material, mountains and ground cover rules, fitted to the
 // game's route. Walkable heights near the trail still come from the game.
 import * as T from 'three'
-import {camps,trail} from './geography.js'
+import {camps,trail,datum,scale,terrain} from './geography.js'
 import {snowfall,settled} from './materials.js'
-import features from './data/valley.json' with {type:'json'}
 import {base} from './kit-models.js'
 import {treadGround} from './tracks.js'
 import {crags} from './crags.js'
@@ -13,7 +12,7 @@ export const smooth=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
 
 // Match route chainage to the kit's one kilometre trail by landmark, so each
 // stretch gets the kit scenery designed for that place.
-const stages=[[0,4],[900,168],[1368,199],[1445,262],[3862,330],[7329,404],[9570,500],[11513,560],[12407,645],[13540,700],[14394,750],[17809,840],[20906,996]]
+const stages=[[-3888,250],[-2359,250],[-2150,100],[-1650,100],[-1450,215],[-450,215],[0,4],[900,168],[1368,199],[1445,262],[3862,330],[7329,404],[9570,500],[11513,560],[12407,645],[13540,700],[14394,750],[17809,840],[20906,996]]
 export function kitT(at){
  let i=1
  while(i<stages.length-1&&at>stages[i][0])i++
@@ -30,56 +29,41 @@ function noise(x,y){
 }
 export const fbm=(x,y,o=4)=>{let a=.5,r=0;for(let i=0;i<o;i++){r+=noise(x,y)*a;x=x*2.03+11.3;y=y*2.03+4.7;a*=.5}return r}
 
-// Kit mountains, moved so its Base Camp stands on the game's Base Camp.
-const abc=camps.at(-1),size=384,span=7600,lift=26
-const x0=abc.x-3800,z0=-abc.s-4000,low=-28.372798919677734,high=1453.385009765625
-let field
-function massifHeight(x,z){
- const u=clamp((x-x0)/span*size-.5,0,size-1.001),v=clamp((z-z0)/span*size-.5,0,size-1.001)
- const i=u|0,j=v|0,a=u-i,b=v-j,k=(high-low)/65535
- const y=low+k*lerp(lerp(field[j*size+i],field[j*size+i+1],a),lerp(field[(j+1)*size+i],field[(j+1)*size+i+1],a),b)
- return (y>260?260+(y-260)*1.34:y)+lift
+// The real mountains: 48 km around the trek, baked by build-land.py. Heights in metres.
+const size=512,span=12000,x0=-4800,z0=-8200
+let field,land
+export function mountain(x,s){
+ // The corridor grid is finer, and the walkable block is cut from it.
+ if(x>-640&&x<3024&&s>-1280&&s<3920)return (terrain(x,s)-datum)/scale
+ const u=clamp((x-x0)/span*size-.5,0,size-1.001),v=clamp((-s-z0)/span*size-.5,0,size-1.001)
+ const i=u|0,j=v|0,a=u-i,b=v-j
+ return (lerp(lerp(field[j*size+i],field[j*size+i+1],a),lerp(field[(j+1)*size+i],field[(j+1)*size+i+1],a),b)-datum)/scale
 }
-const spine=trail.filter((_,i)=>i%16===0).map(p=>({...p,y:(p.h-camps[0].h)/8}))
-const water=features.rivers.flatMap(r=>r.filter((_,i)=>i%2===0))
+// Mapped shares, 0 to 1, of trees, fields and bare ground. What is left is grass and shrub.
+export function cover(x,s){
+ const u=clamp(80+x*scale/32,0,457.999),v=clamp(160+s*scale/32,0,649.999),i=u|0,j=v|0,a=u-i,b=v-j
+ return [0,1,2].map(n=>{
+  const o=n*459*651+j*459+i
+  return lerp(lerp(land[o],land[o+1],a),lerp(land[o+459],land[o+460],a),b)/255
+ })
+}
+const spine=trail.filter((_,i)=>i%16===0).map(p=>({...p,y:(p.h-datum)/scale}))
 // Nearest route sample for places too far out for geography.nearest().
 export function along(x,s){
  let best=Infinity,p
  for(const t of spine){const d=(t.x-x)**2+(t.s-s)**2;if(d<best){best=d;p=t}}
  return {at:p.at,y:p.y,distance:Math.sqrt(best)}
 }
-// Valley sides climb from the route into the kit's mountains.
-export function mountain(x,s){
- let top=Infinity,floor=-Infinity
- for(const t of spine){
-  const d=Math.hypot(t.x-x,t.s-s)
-  top=Math.min(top,t.y+d*(t.at<5000?.2:t.at<13000?.6:t.at<16000?.42:.24)+Math.max(0,d-520)*1.6)
-  floor=Math.max(floor,t.y-20-d*.3)
- }
- return Math.min(top,Math.max(floor,massifHeight(x,-s)))
-}
-// Keep the game's own relief beside the trail and its rivers. y is in scene units.
-export function surround(x,s,y){
- let d=Infinity
- for(const t of spine)d=Math.min(d,(t.x-x)**2+(t.s-s)**2)
- d=Math.sqrt(d)
- // Obstacles are placed by testing slopes up to 80 units out, so relief there must not change.
- if(d<84)return y
- let r=Infinity
- for(const [a,b] of water)r=Math.min(r,(a-x)**2+(b-s)**2)
- const weight=smooth(84,185,Math.min(d,Math.sqrt(r)+45))
- return weight?lerp(y,mountain(x,s),weight):y
-}
 
 // Forest floor, grass, meadow, moraine, rock, dirt, paving, snow.
 const layers=['forest_floor','grass','meadow','moraine','rock','dirt','paving','snow'],metres=[4,3,3,4,4,3,3,4]
 export function weights(x,y,s,ny,at,routeY,d){
  const t=kitT(at),z=-s,n=fbm(x*.07+5,z*.07,4),n2=fbm(x*.45,z*.45,3),w=[0,0,0,0,0,0,0,0]
- const forest=smooth(168,200,t)*smooth(775,700,t),alpine=smooth(700,775,t),camp=smooth(815,905,t+n*70)
- w[0]=forest;w[1]=smooth(200,168,t)+forest*smooth(.1,.5,n)*.5;w[2]=alpine*(1-camp*.62);w[3]=camp*.75+alpine*smooth(.05,.4,n2)*.5
- const rock=smooth(lerp(.64,.78,smooth(560,760,t)),.46,ny+n2*.16);w[4]=rock*1.6
+ const [forest,,bare]=cover(x,s),alpine=smooth(3000,3500,datum+y*scale),grass=Math.max(0,1-forest-bare)
+ w[0]=forest;w[1]=grass*(1-alpine)+forest*smooth(.1,.5,n)*.5;w[2]=grass*alpine;w[3]=bare*.9+alpine*smooth(.05,.4,n2)*.5
+ const rock=smooth(lerp(.64,.78,alpine),.46,ny+n2*.16)*(1-forest*.6);w[4]=rock*1.6
  for(let i=0;i<4;i++)w[i]*=1-rock
- const snow=smooth(.02,.3,n+.1+(t-985)*.0021+(y-routeY)*.006)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
+ const snow=smooth(.02,.3,n+.1+(t-985)*.0021+(y-routeY)*.003)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
  for(let i=0;i<5;i++)w[i]*=1-snow*.9
  let paved=0
  for(const c of camps)if(c.at<17000)paved=Math.max(paved,smooth(6.5,4,Math.hypot(c.x-x,c.s-s)+n2*2))
@@ -118,18 +102,18 @@ export async function groundDetail(px){
 let groundLook,massifLook
 export async function loadGround(px){
  const L=new T.TextureLoader()
- const [heights,map,nm,rock]=await Promise.all([
-  fetch(base+'heights.bin').then(r=>{if(!r.ok)throw Error('Could not load mountains');return r.arrayBuffer()}),
-  ...['massif','massif_n','rock'].map(n=>L.loadAsync(base+'textures/'+n+'.jpg')),groundDetail(px)])
- field=new Uint16Array(heights)
- if(field.length!==size*size)throw Error('Incomplete mountain heights')
+ const binary=name=>fetch('/land/'+name+'.bin').then(r=>{if(!r.ok)throw Error('Could not load '+name);return r.arrayBuffer()})
+ const [heights,shares,map,nm,rock]=await Promise.all([binary('heights'),binary('cover'),
+  ...['/land/mountains','/land/mountains_n',base+'textures/rock'].map(n=>L.loadAsync(n+'.jpg')),groundDetail(px)])
+ field=new Int16Array(heights);land=new Uint8Array(shares)
+ if(field.length!==size*size||land.length!==3*459*651)throw Error('Incomplete mountains')
  rock.wrapS=rock.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace
  map.anisotropy=nm.anisotropy=rock.anisotropy=4
  massifLook=new T.MeshStandardMaterial({map,normalMap:nm,normalMapType:T.ObjectSpaceNormalMap,roughness:.95})
  massifLook.onBeforeCompile=s=>{
   s.uniforms.uRock={value:rock}
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uRock;').replace('#include <map_fragment>',`#include <map_fragment>
-   diffuseColor.rgb*=mix(vec3(1.75,1.6,1.3),vec3(1.),smoothstep(.06,.26,diffuseColor.g));
+   diffuseColor.rgb*=mix(vec3(1.7,2.1,1.3),vec3(1.),smoothstep(.04,.14,diffuseColor.g));
    float gr=texture(uRock,vMapUv*52.).g*.55+texture(uRock,vMapUv.yx*173.).g*.45;
    diffuseColor.rgb*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,diffuseColor.g)*.75);`)
   if(px>512)crags(s)
@@ -152,7 +136,7 @@ export async function loadGround(px){
    float core=1.-smoothstep(.72,1.3,vTrail+(ragged-.35)*.9);
    float powder=laidSnow(vW.xz)*smoothstep(.36,.6,an.y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);
    for(int i=0;i<8;i++)w[i]*=(1.-core);
-   if(vW.z>-108.)w[6]+=core;else w[5]+=core;
+   if(vW.z>-216.&&vW.z<260.)w[6]+=core;else w[5]+=core;
    for(int i=0;i<7;i++)w[i]*=1.-powder*.97;
    w[7]+=powder*1.6;
    vec3 X=vec3(1.,0.,0.),B=vec3(0.,0.,-1.); vec3 Ts=an.x>an.z?vec3(0.,0.,1.):vec3(1.,0.,0.),Bs=vec3(0.,1.,0.);
@@ -169,12 +153,10 @@ export async function loadGround(px){
    tot=max(tot,1e-4); float macro=.86+.28*texture(gCol,vec3(vW.xz*.013,4.)).g*2.; vec3 nearC=cSum/tot*macro*1.15;
    vec3 farC=nearC;
    if(dist>28.){vec2 fu=(vW.xz-gBox.xy)/gBox.z; farC=textureGrad(gFar,vec2(fu.x,1.-fu.y),vec2(dx.x,-dx.y)/gBox.z,vec2(dy.x,-dy.y)/gBox.z).rgb*(.75+.5*dot(nearC,vec3(.9)));
-   farC*=mix(vec3(1.75,1.6,1.3),vec3(1.),smoothstep(.06,.26,farC.g));
+   farC*=mix(vec3(1.7,2.1,1.3),vec3(1.),smoothstep(.04,.14,farC.g));
    float gr=textureGrad(gCol,vec3(vW.xz/146.,4.),dx/146.,dy/146.).g*.55+textureGrad(gCol,vec3(vW.zx/44.,4.),dx.yx/44.,dy.yx/44.).g*.45;
    farC*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,farC.g)*.75);
-   // The far picture was painted for higher ground: keep its snow and scree off the low valley sides.
-   vec3 turf=nearC*vec3(.95,1.12,.72)*1.25;
-   farC=mix(farC,turf,max(smoothstep(.22,.45,farC.b)*(1.-smoothstep(300.,430.,vW.y)),.8*(1.-smoothstep(70.,190.,vW.y))));}
+   }
    float path=w[5]+w[6]+w[7]; diffuseColor.rgb*=mix(nearC,farC,smoothstep(28.,120.,dist)*(1.-min(path+w[4]*.75*(1.-.7*wide),1.))*.85);
    gN=nSum/tot*(1.-.96*smoothstep(18.,85.,dist));`)
    .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(normalize(normalize(vN)+gN*1.15),0.)).xyz);')
@@ -189,7 +171,7 @@ export function massif(scene,box,step=1){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=x0+i*cs,z=z0+j*cs,s=-z
   const inside=Math.min(x-box[0],box[1]-x,s-box[2],box[3]-s)
-  const y=inside>90?-200:mountain(x,s)-(inside>0?2+inside*.4:0)
+  const y=inside>90?-600:mountain(x,s)-(inside>0?2+inside*.4:0)
   pos.push(x,y,z);uv.push(i/(n-1),1-j/(n-1))
  }
  const geo=new T.BufferGeometry(),all=[]

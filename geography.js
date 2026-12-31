@@ -1,5 +1,6 @@
 import data from './data/annapurna.json' with {type:'json'}
-export const scale=8
+// Metres of Nepal per game unit. People and houses are life-size, one unit to a metre.
+export const scale=4
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,t)=>a+(b-a)*t
 const {track}=data
@@ -7,13 +8,14 @@ const fsModule='node:fs/promises'
 const binary=typeof window==='undefined'
  ?await (await import(/* @vite-ignore */ fsModule)).readFile(new URL('./public/corridor.bin',import.meta.url))
  :new Uint8Array(await (await fetch('/corridor.bin')).arrayBuffer())
-if(binary.byteLength!==459*571*2)throw Error('Incomplete corridor DEM')
-const grid=new Int16Array(binary.buffer,binary.byteOffset,459*571)
-export const length=track.at(-1)[0]
+if(binary.byteLength!==459*651*2)throw Error('Incomplete corridor DEM')
+const grid=new Int16Array(binary.buffer,binary.byteOffset,459*651)
+// Chainage is 0 at Chhomrong, negative on the way up from New Bridge.
+export const first=track[0][0],end=track.at(-1)[0],length=end-first
 
 // Local east/north coordinates in game units. Chainage stays in mapped metres.
 function sample(at){
- at=clamp(at,0,length)
+ at=clamp(at,first,end)
  let lo=0,hi=track.length-1
  while(hi-lo>1){
   const mid=(lo+hi)>>1
@@ -24,42 +26,56 @@ function sample(at){
  return {at,x:mix(a[1],b[1],t)/scale,s:mix(a[2],b[2],t)/scale}
 }
 export function terrain(x,s){
- const u=clamp(80+x/4,0,457.999),v=clamp(80+s/4,0,569.999)
+ const u=clamp(80+x*scale/32,0,457.999),v=clamp(160+s*scale/32,0,649.999)
  const i=Math.floor(u),j=Math.floor(v)
  const row=k=>mix(grid[k*459+i],grid[k*459+i+1],u-i)
  return mix(row(j),row(j+1),v-j)
+}
+// The long bridge hangs between its two rims instead of following the gorge.
+export const span=(at,pad=0)=>data.spans.find(([a,b])=>at>a-pad&&at<b+pad)
+function surface(at){
+ const over=span(at)
+ const h=at=>{const p=sample(at);return terrain(p.x,p.s)}
+ return over?mix(h(over[0]),h(over[1]),(at-over[0])/(over[1]-over[0])):h(at)
+}
+function sag(at){
+ const over=span(at)
+ if(!over)return 0
+ const u=(at-over[0])/(over[1]-over[0])
+ return 4*over[2]*u*(1-u)
 }
 // Average over a short stretch along the route to suppress DEM stair steps.
 function profile(at){
  let sum=0
  for(let i=-12;i<=12;i++){
-  const p=sample(at+i*12)
-  sum+=(13-Math.abs(i))*terrain(p.x,p.s)
+  sum+=(13-Math.abs(i))*surface(at+i*12)
  }
  return sum/169
 }
+// Scene height 0.
+export const datum=data.stops.find(s=>s[1]===0)[2]
 export const camps=data.stops.map(([name,at,h])=>{
  const p=sample(at)
  return {...p,name,h,offset:h-profile(at)}
 })
 const points=[]
-for(let d=0;d<length;d+=8)points.push(sample(d))
-points.push(sample(length))
+for(let d=first;d<end;d+=8)points.push(sample(d))
+points.push(sample(end))
 export const trail=points.map((p,i)=>{
  // Round corners within a boot path's width and smooth the elevation grid.
  const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)]
  const x=i&&i<points.length-1?(a.x+2*p.x+b.x)/4:p.x
  const s=i&&i<points.length-1?(a.s+2*p.s+b.s)/4:p.s
  const k=Math.max(1,camps.findIndex(c=>c.at>=p.at)),l=camps[k-1],r=camps[k]
- const h=profile(p.at)+mix(l.offset,r.offset,(p.at-l.at)/(r.at-l.at))
+ const h=profile(p.at)+mix(l.offset,r.offset,(p.at-l.at)/(r.at-l.at))-sag(p.at)
  return {x,s,h,at:p.at}
 })
 function between(a,b,t){
  return {x:mix(a.x,b.x,t),s:mix(a.s,b.s,t),at:mix(a.at,b.at,t),h:mix(a.h,b.h,t)}
 }
 export function point(d){
- d=clamp(d,0,length)
- const i=Math.min(Math.floor(d/8),trail.length-2),a=trail[i],b=trail[i+1]
+ d=clamp(d,first,end)
+ const i=Math.min(Math.floor((d-first)/8),trail.length-2),a=trail[i],b=trail[i+1]
  return between(a,b,(d-a.at)/(b.at-a.at))
 }
 const cells=new Map()

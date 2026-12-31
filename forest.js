@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {parts,matrix,instances} from './kit-models.js'
-import {kitT,along,fbm} from './kit-ground.js'
+import {kitT,along,cover} from './kit-ground.js'
 
 // Kit trees. Close-up models near the trekker, crossed pictures further away.
-export function forest(scene,trees,ground,point,nearest,length,clear,open){
+export function forest(scene,trees,ground,point,nearest,[first,end],clear,open){
  let seed=90211
  const rnd=()=>(seed=seed*16807%2147483647)/2147483647
  const pick=a=>a[rnd()*a.length|0]
@@ -24,15 +24,15 @@ export function forest(scene,trees,ground,point,nearest,length,clear,open){
   grow(x,s,y,kitT(p.at),p.distance,h)
  }
  // Extra trees fill the slopes. They stand beyond the obstacle strip, so movement is unchanged.
- for(let i=0;i<27000;i++){
-  const at=rnd()*length,t=kitT(at)
-  if(t>742||rnd()<T.MathUtils.smoothstep(t,640,742))continue
+ for(let i=0;i<64000;i++){
+  const at=first+rnd()*(end-first),t=kitT(at)
   const p=point(at),a=rnd()*6.283,r=18+rnd()**1.35*290
   const x=p.x+r*Math.cos(a),s=p.s+r*Math.sin(a),near=along(x,s)
   if(near.distance<17||near.distance<60&&(nearest(x,s).distance<17||!clear(x,s)))continue
-  if(fbm(x*.02,s*.02,3)<-.22||kitT(near.at)<172&&near.distance<70&&rnd()<.4)continue
+  // Trees stand where the land cover map has them.
+  if(rnd()>cover(x,s)[0])continue
   const y=Math.min(ground(x,s),ground(x+3,s),ground(x,s+3))
-  if(y>150||Math.abs(ground(x+2,s)-ground(x-2,s))>9)continue
+  if(Math.abs(ground(x+2,s)-ground(x-2,s))>9)continue
   if(near.distance<60){grow(x,s,y,t,near.distance,2+rnd()*7);continue}
   let kind=kinds(t)
   if(kind==='bamboo')kind='rhodo'

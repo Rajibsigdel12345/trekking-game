@@ -1,4 +1,4 @@
-import mapped from './data/sites.json' with {type:'json'}
+import {mapped} from './mapped.js'
 import {Vector3} from 'three'
 import {matrix} from './kit-models.js'
 export function heritage(ground,objects,put,flags,box){

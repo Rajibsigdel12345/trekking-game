@@ -1,7 +1,7 @@
 // Buildings and flag lines from the kit's trail that the mapped data lacks.
 import {Vector3} from 'three'
 import {point,nearest,bearing} from './geography.js'
-import mapped from './data/sites.json' with {type:'json'}
+import {mapped} from './mapped.js'
 import {matrix,foundation} from './kit-models.js'
 
 // Kit order through Chhomrong: model, metres along the kit's trail, metres to the side, width scale, half width.

@@ -4,13 +4,13 @@ Run npm.cmd install after a fresh checkout, then npm.cmd run dev. Open the local
 
 ## Annapurna Base Camp
 
-Start at Chhomrong. Press M for the north-up route map. Press F and hold W for assistance, or use WASD and the mouse to walk freely. V switches cameras, C toggles jogging and Shift sprints. Rest with R at the flags and manage supplies with I. Visit Sinuwa, Bamboo, Dovan, Himalaya, Deurali and Machhapuchhre Base Camp in order before the westward approach to Annapurna Base Camp.
+Start at New Bridge, cross the Jhinu long bridge to Jhinu Danda and climb to Chhomrong. Press M for the north-up route map. Press F and hold W for assistance, or use WASD and the mouse to walk freely. V switches cameras, C toggles jogging and Shift sprints. Rest with R at the flags and manage supplies with I. Visit Jhinu Danda, Chhomrong, Sinuwa, Bamboo, Dovan, Himalaya, Deurali and Machhapuchhre Base Camp in order before the westward approach to Annapurna Base Camp.
 
-The playable world uses 1:8 scale. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The surrounding mountains come from the ABC trail kit and are not survey data; peak labels point to the kit summit nearest the real bearing. Structures, vegetation, terrace details, snow cover and weather are illustrative. Use the game for entertainment only.
+The playable world uses 1:4 scale: four mapped metres are one metre to walk, and people and houses are life-size. The scale is set in geography.js. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The mountains within 48 km are the real ones, from Copernicus elevation, coloured by a Sentinel-2 picture of 26 October 2026. Trees on the slopes stand where ESA WorldCover maps forest; tree kinds, plants beside the path, structures, terrace details, snow near the path and weather are illustrative. Use the game for entertainment only.
 
 ## Map data
 
-The track in data/annapurna.json is derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It was extracted with Overpass using highway ways in the box 28.405, 83.80, 28.54, 83.94. The shortest connected path between the Chhomrong, Machhapuchhre camp approach and ABC nodes was projected into local meters. Track columns are cumulative meters, east, north from the latitude/longitude origin. Use 97,900 meters per degree longitude and 110,830 per degree latitude.
+The track in data/annapurna.json is derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It was extracted with Overpass using highway ways in the box 28.405, 83.80, 28.54, 83.94. The shortest connected path between the Chhomrong, Machhapuchhre camp approach and ABC nodes was projected into local meters. The section from New Bridge to Chhomrong was added by extend-trail.py from the wider box 28.36, 83.78, 28.55, 83.95; distances are 0 at Chhomrong and negative below it. Track columns are cumulative meters, east, north from the latitude/longitude origin. Use 97,900 meters per degree longitude and 110,830 per degree latitude.
 
 The [regional build guide](REGION.md) documents Copernicus elevation, mapped sites, glacier outlines, licensing, limitations and regeneration.
 
@@ -28,7 +28,7 @@ The Jhinu (south), Humkhola (north) and Khangsar to Tilicho Lake (tilicho) treks
 
 steady.js eases the camera over steps, bumps and walls. node tests/steady-test.mjs walks every trek in both views and fails if the camera jerks more than the kit's own walker does.
 
-The look comes from the ABC trail kit in public/trail (models, textures and mountain heights). kit-models.js loads and instances the models, kit-village.js adds the kit's Chhomrong street, chorten and flag lines, kit-ground.js holds the ground material and mountains, kit-sky.js the sky, sun and haze. Walkable heights within 84 units of the route still come from the game's own elevation data. Low quality also reduces plants, tree distance and texture size, and is the default on touch devices until a preset is chosen.
+The look comes from the ABC trail kit in public/trail (models and textures). kit-models.js loads and instances the models, kit-village.js adds the kit's Chhomrong street, chorten and flag lines, kit-ground.js holds the ground material and mountains, kit-sky.js the sky, sun and haze. Mountain heights, their colour and the land cover are baked into public/land by build-land.py; see [REGION.md](REGION.md). Low quality also reduces plants, tree distance and texture size, and is the default on touch devices until a preset is chosen.
 
 ## Moving, resting and company
 

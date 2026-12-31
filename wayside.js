@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {point,nearest,bearing,route,camps} from './classic.js'
-import features from './data/valley.json' with {type:'json'}
+import {point,nearest,bearing,camps,first,end,datum,scale} from './classic.js'
+import {features} from './mapped.js'
 import {matrix,instances,wind,board,foundation} from './kit-models.js'
 import {kitT,smooth} from './kit-ground.js'
 import {water} from './materials.js'
@@ -8,7 +8,7 @@ import {riverCell} from './valley.js'
 
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
-const stretch=320
+const stretch=160
 // Stone steps currently laid out, by unit cell, so feet can land on them.
 const steps=new Map(),stepKey=(x,s)=>Math.floor(x)+4096*Math.floor(s)
 export function stepHeight(x,s){
@@ -36,16 +36,16 @@ export function wayside(scene,ground,floorAt,solids){
   // Level stone steps. Gentle ground gathers its climb into proper risers.
   const riser=.15,laid=[]
   let row=0
-  for(let at=from;at<from+stretch;at+=3.7){
+  for(let at=from;at<from+stretch;at+=1.85){
    const t=kitT(at),p=point(at),q=point(at+8),o=point(at-8),slope=Math.abs(q.h-o.h)/16
    row++
    // The last short flight above the bridge has its own slabs.
    if(bridged(at)||at>1284&&at<1374)continue
-   const mapped=features.stairs.some(([a,b])=>at>=a&&at<=b)||at<192
+   const mapped=features.stairs.some(([a,b])=>at>=a&&at<=b)||at>=0&&at<192
    const keep=t<172||mapped?1:t<780?slope>.045?.96:.62:slope>.045?.86:.34
    if(r()>keep)continue
    const {x,s,a}=spot(at,0),sin=Math.sin(a),cos=Math.cos(a)
-   const corner=Math.min(1,Math.max(.6,Math.hypot(q.x-o.x,q.s-o.s)*.56))
+   const corner=Math.min(1,Math.max(.6,Math.hypot(q.x-o.x,q.s-o.s)*.28))
    const W=(t<172?2.3:1.85)*corner,base=floorAt(x,s)
    const y=slope*.46>riser?base+.03:Math.ceil(base/riser)*riser+.01
    const top=y+(row%3)*.005,step={x,s,sin,cos,w:W/2,d:.25,y:top}
@@ -62,15 +62,15 @@ export function wayside(scene,ground,floorAt,solids){
     u+=w
    }
   }
-  for(let at=from;at<from+stretch;at+=5)for(const side of [-1,1]){
+  for(let at=from;at<from+stretch;at+=2.5)for(const side of [-1,1]){
    const t=kitT(at)
    if(bridged(at)||r()<(t<172?.75:t<760?.3:.72))continue
    const {x,s}=spot(at,side*R(1.25,1.55))
    if(nearest(x,s).distance>1.15&&!camp(x,s,3.4))add('edge_'+pick('ab'),matrix(x,ground(x,s)+R(.02,.1),s,R(0,6),R(.3,.6),R(.2,.38),R(.26,.42)))
   }
   // Low terrace walls through the village.
-  if(from<960)for(let at=Math.max(from,70);at<Math.min(from+stretch,900);at+=15.6){
-   const {x,s,a}=spot(at,-2.35),e=spot(at+7,-2.35),b=spot(at-7,-2.35)
+  if(from<960)for(let at=Math.max(from,70);at<Math.min(from+stretch,900);at+=7.8){
+   const {x,s,a}=spot(at,-2.35),e=spot(at+3.5,-2.35),b=spot(at-3.5,-2.35)
    if(house(x,s,.6)||nearest(x,s).distance<2.1||camp(x,s,6)||Math.abs(ground(e.x,e.s)-ground(b.x,b.s))>1.1)continue
    const tilt=Math.atan2(ground(e.x,e.s)-ground(b.x,b.s),Math.hypot(e.x-b.x,e.s-b.s))
    // Seven metres of wall must not run across a bend in the path.
@@ -102,12 +102,12 @@ export function wayside(scene,ground,floorAt,solids){
   return group
  }
  const patches=[]
- for(let from=0;from<route.distanceMeters;from+=stretch)patches.push({from,middle:point(from+stretch/2),group:null})
+ for(let from=Math.ceil(first/stretch)*stretch;from<end;from+=stretch)patches.push({from,middle:point(from+stretch/2),group:null})
 
  // Small kit boards point the way between the camps.
- for(const at of [282,780,1550,2050,4170,5180,6800,8230,9710,11210,12620,14980,16600,18360,20050]){
+ for(const at of [-3400,-2200,-1240,-480,282,780,1550,2050,4170,5180,6800,8230,9710,11210,12620,14980,16600,18360,20050]){
   const p=point(at),a=bearing(point(at-5),point(at+5)),x=p.x+2.15*Math.cos(a),s=p.s-2.15*Math.sin(a)
-  board(scene,'WAY TO ABC \u2191',((route.distanceMeters-at)/1000).toFixed(1)+' km',x,ground(x,s),s,-a,.42,'Annapurna trail')
+  board(scene,'WAY TO ABC \u2191',((end-at)/1000).toFixed(1)+' km',x,ground(x,s),s,-a,.42,'Annapurna trail')
  }
  let detail=0
  return (x,s,scale)=>{
@@ -234,7 +234,7 @@ export function cloudBanks(scene){
    const mat=new T.SpriteMaterial({map,color:0xdfe8ec,transparent:true,depthWrite:false})
    const mist=new T.Sprite(mat)
    const x=p.x+r*Math.cos(a),s=p.s+r*Math.sin(a)
-   mist.position.set(x,(p.h-route.start)/8+11+14*Math.sin(i*4.1),-s)
+   mist.position.set(x,(p.h-datum)/scale+11+14*Math.sin(i*4.1),-s)
    mist.scale.set(62+20*Math.sin(i),17+6*Math.cos(i),1)
    scene.add(mist);banks.push({mist,x})
   }

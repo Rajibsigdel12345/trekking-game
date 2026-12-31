@@ -1,4 +1,4 @@
-import mapped from './data/sites.json' with {type:'json'}
+import {mapped} from './mapped.js'
 import {landmarks} from './landmarks.js'
 ﻿import {kit,user,route,stops,trail,camps,coordinates,aim,point} from './game.js'
 import {rank,levels} from './campaign.js'
@@ -57,19 +57,19 @@ function profileMap(p){
 }
 export function atlasMap(p){
  if(kit)return profileMap(p)
- const x=t=>42+t.x*.206,y=t=>355-t.s*.206
+ const x=t=>42+t.x*.103,y=t=>355-t.s*.103
  const line=trail.map(t=>x(t).toFixed(1)+','+y(t).toFixed(1)).join(' ')
  const labels=camps.map((t,i)=>{
-  const left=i===7
+  const left=i===camps.length-1
   const color=i<=p.next?'#65e5ba':'#ffd47e'
   const tx=left?x(t)-10:x(t)+11
-  const label=i===6?'Machhapuchhre<tspan x="'+tx+'" dy="15">Base Camp &middot; '+t.h+' m</tspan>':t.name+' &middot; '+t.h+' m'
+  const label=i===camps.length-2?'Machhapuchhre<tspan x="'+tx+'" dy="15">Base Camp &middot; '+t.h+' m</tspan>':t.name+' &middot; '+t.h+' m'
   return `<g data-camp="${i}" role="button" tabindex="0" aria-label="Visit ${t.name}"><circle cx="${x(t)}" cy="${y(t)}" r="11" fill="transparent"/><circle cx="${x(t)}" cy="${y(t)}" r="4" fill="${color}"/>
   <text x="${tx}" y="${y(t)+4}" text-anchor="${left?'end':'start'}" fill="${color}">${label}</text></g>`
  }).join('')
- const progress=(p.at/1000).toFixed(1)
+ const progress=((p.at-camps[0].at)/1000).toFixed(1)
  return `<b>NEPAL &nbsp; / &nbsp; ANNAPURNA SANCTUARY</b><br>${progress} of ${(route.distanceMeters/1000).toFixed(1)} km &middot; ${coordinates(p)}
- <svg viewBox="0 0 460 388" style="display:block;width:100%;margin:12px 0;background:#10292c;border-radius:10px;font:12px system-ui" aria-label="Annapurna trek map">
+ <svg viewBox="0 0 460 432" style="display:block;width:100%;margin:12px 0;background:#10292c;border-radius:10px;font:12px system-ui" aria-label="Annapurna trek map">
  <defs><pattern id="km" width="25.75" height="25.75" patternUnits="userSpaceOnUse"><path d="M0 26V0H26" stroke="white" opacity=".08" fill="none"/></pattern></defs>
  <rect width="100%" height="100%" fill="url(#km)"/>
  <path d="M423 54V22l-6 12m6-12 6 12M350 356h51.5" stroke="white" stroke-width="2" fill="none"/>
@@ -82,7 +82,7 @@ export function atlasMap(p){
  ${labels}<circle pointer-events="none" cx="${x(p)}" cy="${y(p)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
  <small>${landmarks.map(([,name,extra],i)=>(i+1)+' '+name+(extra?' / '+extra:'')).join(' &middot; ')}</small><br>
  Select a camp name or marker to explore it. Your trek stays paused. Blue marks your position.<br>
- <small>1:8 game scale &middot; Approximate elevations &middot; For play only<br>
+ <small>1:4 game scale &middot; Approximate elevations &middot; For play only<br>
  <a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors &middot; ODbL</a>
  &middot; <a style="color:inherit" href="/credits.txt" target="_blank" rel="noopener">Copernicus DEM &middot; Credits</a></small>`
 }
