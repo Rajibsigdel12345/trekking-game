@@ -1,5 +1,6 @@
 import data from './data/annapurna.json' with {type:'json'}
-export const scale=8
+// Metres of Nepal per game unit. People and houses are life-size, one unit to a metre.
+export const scale=4
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,t)=>a+(b-a)*t
 const {track}=data
@@ -25,7 +26,7 @@ function sample(at){
  return {at,x:mix(a[1],b[1],t)/scale,s:mix(a[2],b[2],t)/scale}
 }
 export function terrain(x,s){
- const u=clamp(80+x/4,0,457.999),v=clamp(160+s/4,0,649.999)
+ const u=clamp(80+x*scale/32,0,457.999),v=clamp(160+s*scale/32,0,649.999)
  const i=Math.floor(u),j=Math.floor(v)
  const row=k=>mix(grid[k*459+i],grid[k*459+i+1],u-i)
  return mix(row(j),row(j+1),v-j)

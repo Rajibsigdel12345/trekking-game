@@ -1,4 +1,4 @@
-import mapped from './data/sites.json' with {type:'json'}
+import {mapped} from './mapped.js'
 const {sites}=mapped
 ﻿import {point,bearing,first} from './geography.js'
 import {matrix,foundation} from './kit-models.js'

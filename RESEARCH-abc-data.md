@@ -1,6 +1,6 @@
 # Research: real map data for a complete Annapurna Base Camp trek
 
-Checked 2026-12-31. "Measured" means computed from live data that day; "read" means taken from the provider's page. Nothing here is built yet.
+Checked 2026-12-31. "Measured" means computed from live data that day; "read" means taken from the provider's page. Step 1 of the plan is built: the trek runs from New Bridge, at 1:4 scale. "Now" below means before that change.
 
 ## 1. What the game has now
 
@@ -77,8 +77,8 @@ Each step is a pull request of its own. Step 1 alone makes the trek complete fro
 
 ## 6. Open questions
 
-- Which real path does the start use? New Bridge is the lowest named stop inside our grid; the kit starts at a jeep stop by the long Jhinu bridge.
-- 1:8 scale makes the full trek about 3.1 km of walking. Keep it, or offer a longer scale later?
+- Decided: the start is New Bridge.
+- Decided: 1:4 scale, about 6.2 km of walking. Larger would need the ground to load in pieces along the way.
 - Does the 8 m tile have data on the route? Needs an Earthdata account to find out.
 
 ## Sources

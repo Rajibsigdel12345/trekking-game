@@ -1,4 +1,4 @@
-import mapped from './data/sites.json' with {type:'json'}
+import {mapped} from './mapped.js'
 import {landmarks} from './landmarks.js'
 ﻿import {kit,user,route,stops,trail,camps,coordinates,aim,point} from './game.js'
 import {rank,levels} from './campaign.js'
@@ -57,7 +57,7 @@ function profileMap(p){
 }
 export function atlasMap(p){
  if(kit)return profileMap(p)
- const x=t=>42+t.x*.206,y=t=>355-t.s*.206
+ const x=t=>42+t.x*.103,y=t=>355-t.s*.103
  const line=trail.map(t=>x(t).toFixed(1)+','+y(t).toFixed(1)).join(' ')
  const labels=camps.map((t,i)=>{
   const left=i===camps.length-1
@@ -82,7 +82,7 @@ export function atlasMap(p){
  ${labels}<circle pointer-events="none" cx="${x(p)}" cy="${y(p)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
  <small>${landmarks.map(([,name,extra],i)=>(i+1)+' '+name+(extra?' / '+extra:'')).join(' &middot; ')}</small><br>
  Select a camp name or marker to explore it. Your trek stays paused. Blue marks your position.<br>
- <small>1:8 game scale &middot; Approximate elevations &middot; For play only<br>
+ <small>1:4 game scale &middot; Approximate elevations &middot; For play only<br>
  <a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors &middot; ODbL</a>
  &middot; <a style="color:inherit" href="/credits.txt" target="_blank" rel="noopener">Copernicus DEM &middot; Credits</a></small>`
 }

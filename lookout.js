@@ -1,8 +1,8 @@
-﻿import {camps,datum} from './geography.js'
+﻿import {camps,datum,scale} from './geography.js'
 import {Vector3} from 'three'
 
 // Kit summits in the game's east/north frame: name, real elevation, x, s, scene height.
-const south=['Annapurna South',7219,-1394,1174,1449],main=['Annapurna I',8091,-1058,3747,1885],fish=['Machhapuchhre',6993,2821,976,1205]
+const south=['Annapurna South',7219,-2788,2348,2898],main=['Annapurna I',8091,-2116,7494,3770],fish=['Machhapuchhre',6993,5642,1952,2410]
 const classicViews=[
  {camp:-2,title:'Machhapuchhre Base Camp',yaw:1.85,tilt:.34,width:.98,peaks:[fish]},
  {camp:-1,title:'Annapurna Sanctuary',yaw:-1.22,tilt:.3,width:1.6,peaks:[south,main]},
@@ -50,7 +50,7 @@ export function lookout(camera,kit){
   compose()
  }
  function compose(){
-  const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps.at(camp),y:(camps.at(camp).h-datum)/8+9}
+  const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps.at(camp),y:(camps.at(camp).h-datum)/scale+9}
   camera.position.set(p.x,p.y,-p.s)
   camera.rotation.set(tilt,-yaw,0,'YXZ')
   camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))

@@ -1,9 +1,9 @@
 // The kit's ground material, mountains and ground cover rules, fitted to the
 // game's route. Walkable heights near the trail still come from the game.
 import * as T from 'three'
-import {camps,trail,datum} from './geography.js'
+import {camps,trail,datum,scale} from './geography.js'
 import {snowfall,settled} from './materials.js'
-import features from './data/valley.json' with {type:'json'}
+import {features} from './mapped.js'
 import {base} from './kit-models.js'
 import {treadGround} from './tracks.js'
 import {crags} from './crags.js'
@@ -31,16 +31,16 @@ function noise(x,y){
 export const fbm=(x,y,o=4)=>{let a=.5,r=0;for(let i=0;i<o;i++){r+=noise(x,y)*a;x=x*2.03+11.3;y=y*2.03+4.7;a*=.5}return r}
 
 // Kit mountains, moved so its Base Camp stands on the game's Base Camp.
-const abc=camps.at(-1),size=384,span=7600,lift=26
-const x0=abc.x-3800,z0=-abc.s-4000,low=-28.372798919677734,high=1453.385009765625
+const abc=camps.at(-1),size=384,span=15200,lift=52
+const x0=abc.x-7600,z0=-abc.s-8000,low=-28.372798919677734,high=1453.385009765625
 let field
 function massifHeight(x,z){
  const u=clamp((x-x0)/span*size-.5,0,size-1.001),v=clamp((z-z0)/span*size-.5,0,size-1.001)
  const i=u|0,j=v|0,a=u-i,b=v-j,k=(high-low)/65535
  const y=low+k*lerp(lerp(field[j*size+i],field[j*size+i+1],a),lerp(field[(j+1)*size+i],field[(j+1)*size+i+1],a),b)
- return (y>260?260+(y-260)*1.34:y)+lift
+ return 2*(y>260?260+(y-260)*1.34:y)+lift
 }
-const spine=trail.filter((_,i)=>i%16===0).map(p=>({...p,y:(p.h-datum)/8}))
+const spine=trail.filter((_,i)=>i%16===0).map(p=>({...p,y:(p.h-datum)/scale}))
 const water=features.rivers.flatMap(r=>r.filter((_,i)=>i%2===0))
 // Nearest route sample for places too far out for geography.nearest().
 export function along(x,s){
@@ -52,9 +52,9 @@ export function along(x,s){
 export function mountain(x,s){
  let top=Infinity,floor=-Infinity
  for(const t of spine){
-  const d=Math.hypot(t.x-x,t.s-s)
-  top=Math.min(top,t.y+d*(t.at<5000?.2:t.at<13000?.6:t.at<16000?.42:.24)+Math.max(0,d-520)*1.6)
-  floor=Math.max(floor,t.y-20-d*.3)
+  const u=t.x-x,v=t.s-s,d=Math.sqrt(u*u+v*v)
+  top=Math.min(top,t.y+d*(t.at<5000?.2:t.at<13000?.6:t.at<16000?.42:.24)+Math.max(0,d-1040)*1.6)
+  floor=Math.max(floor,t.y-40-d*.3)
  }
  return Math.min(top,Math.max(floor,massifHeight(x,-s)))
 }
@@ -67,7 +67,7 @@ export function surround(x,s,y){
  if(d<84)return y
  let r=Infinity
  for(const [a,b] of water)r=Math.min(r,(a-x)**2+(b-s)**2)
- const weight=smooth(84,185,Math.min(d,Math.sqrt(r)+45))
+ const weight=smooth(84,330,Math.min(d,Math.sqrt(r)+75))
  return weight?lerp(y,mountain(x,s),weight):y
 }
 
@@ -79,7 +79,7 @@ export function weights(x,y,s,ny,at,routeY,d){
  w[0]=forest;w[1]=smooth(200,168,t)+forest*smooth(.1,.5,n)*.5;w[2]=alpine*(1-camp*.62);w[3]=camp*.75+alpine*smooth(.05,.4,n2)*.5
  const rock=smooth(lerp(.64,.78,smooth(560,760,t)),.46,ny+n2*.16);w[4]=rock*1.6
  for(let i=0;i<4;i++)w[i]*=1-rock
- const snow=smooth(.02,.3,n+.1+(t-985)*.0021+(y-routeY)*.006)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
+ const snow=smooth(.02,.3,n+.1+(t-985)*.0021+(y-routeY)*.003)*smooth(840,930,t)*smooth(.62,.8,ny)*smooth(1,3.2,d);w[7]=snow*1.5
  for(let i=0;i<5;i++)w[i]*=1-snow*.9
  let paved=0
  for(const c of camps)if(c.at<17000)paved=Math.max(paved,smooth(6.5,4,Math.hypot(c.x-x,c.s-s)+n2*2))
@@ -152,7 +152,7 @@ export async function loadGround(px){
    float core=1.-smoothstep(.72,1.3,vTrail+(ragged-.35)*.9);
    float powder=laidSnow(vW.xz)*smoothstep(.36,.6,an.y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);
    for(int i=0;i<8;i++)w[i]*=(1.-core);
-   if(vW.z>-108.&&vW.z<130.)w[6]+=core;else w[5]+=core;
+   if(vW.z>-216.&&vW.z<260.)w[6]+=core;else w[5]+=core;
    for(int i=0;i<7;i++)w[i]*=1.-powder*.97;
    w[7]+=powder*1.6;
    vec3 X=vec3(1.,0.,0.),B=vec3(0.,0.,-1.); vec3 Ts=an.x>an.z?vec3(0.,0.,1.):vec3(1.,0.,0.),Bs=vec3(0.,1.,0.);
@@ -174,7 +174,7 @@ export async function loadGround(px){
    farC*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,farC.g)*.75);
    // The far picture was painted for higher ground: keep its snow and scree off the low valley sides.
    vec3 turf=nearC*vec3(.95,1.12,.72)*1.25;
-   farC=mix(farC,turf,max(smoothstep(.22,.45,farC.b)*(1.-smoothstep(300.,430.,vW.y)),.8*(1.-smoothstep(70.,190.,vW.y))));}
+   farC=mix(farC,turf,max(smoothstep(.22,.45,farC.b)*(1.-smoothstep(600.,860.,vW.y)),.8*(1.-smoothstep(140.,380.,vW.y))));}
    float path=w[5]+w[6]+w[7]; diffuseColor.rgb*=mix(nearC,farC,smoothstep(28.,120.,dist)*(1.-min(path+w[4]*.75*(1.-.7*wide),1.))*.85);
    gN=nSum/tot*(1.-.96*smoothstep(18.,85.,dist));`)
    .replace('#include <normal_fragment_maps>','normal=normalize((viewMatrix*vec4(normalize(normalize(vN)+gN*1.15),0.)).xyz);')
@@ -189,7 +189,7 @@ export function massif(scene,box,step=1){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=x0+i*cs,z=z0+j*cs,s=-z
   const inside=Math.min(x-box[0],box[1]-x,s-box[2],box[3]-s)
-  const y=inside>90?-200:mountain(x,s)-(inside>0?2+inside*.4:0)
+  const y=inside>90?-600:mountain(x,s)-(inside>0?2+inside*.4:0)
   pos.push(x,y,z);uv.push(i/(n-1),1-j/(n-1))
  }
  const geo=new T.BufferGeometry(),all=[]

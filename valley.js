@@ -1,9 +1,8 @@
-import mapped from './data/sites.json' with {type:'json'}
+import {mapped,features} from './mapped.js'
 import {water} from './materials.js'
 import {matrix,parts,foundation} from './kit-models.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
-import features from './data/valley.json' with {type:'json'}
 import {point,bearing,nearest,datum,span,scale} from './classic.js'
 
 const decks=new Map()
@@ -75,7 +74,7 @@ export function trailWorks(scene,ground,box,put,rnd){
    const angle=tight?bearing(a,b):bearing(point(at-8),point(at+8))
    const sin=Math.sin(angle),cos=Math.cos(angle)
    const corner=Math.hypot(point(at+8).x-point(at-8).x,point(at+8).s-point(at-8).s)
-   const w=tight?.88:bridge?.99:(1.04+rnd()*.15)*T.MathUtils.clamp(corner*.58,.58,1)
+   const w=tight?.88:bridge?.99:(1.04+rnd()*.15)*T.MathUtils.clamp(corner*.29,.58,1)
    const d=step/scale*.54
    const y=hung?(point(at).h-datum)/scale+.22:ground(x,s)+(bridge?.22:.11)
    const t={x,s,sin,cos,y,w,d}
@@ -162,7 +161,7 @@ export function trailWorks(scene,ground,box,put,rnd){
 // Thin the cluster and keep the walking corridor clear.
 export function village(ground,box,nearest,objects,put){
  for(const [x,s] of mapped.buildings){
-  if(nearest(x,s).distance>45||nearest(x,s).distance<5||objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<8))continue
+  if(nearest(x,s).distance>80||nearest(x,s).distance<5||objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<8))continue
   const y=ground(x,s)
   if(Math.max(...[-3,3].flatMap(u=>[-2,2].map(v=>Math.abs(ground(x+u,s+v)-y))))>4.2)continue
   objects.push({x,s,r:3.8,house:true})

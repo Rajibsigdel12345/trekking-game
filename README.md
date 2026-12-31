@@ -6,7 +6,7 @@ Run npm.cmd install after a fresh checkout, then npm.cmd run dev. Open the local
 
 Start at New Bridge, cross the Jhinu long bridge to Jhinu Danda and climb to Chhomrong. Press M for the north-up route map. Press F and hold W for assistance, or use WASD and the mouse to walk freely. V switches cameras, C toggles jogging and Shift sprints. Rest with R at the flags and manage supplies with I. Visit Jhinu Danda, Chhomrong, Sinuwa, Bamboo, Dovan, Himalaya, Deurali and Machhapuchhre Base Camp in order before the westward approach to Annapurna Base Camp.
 
-The playable world uses 1:8 scale. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The surrounding mountains come from the ABC trail kit and are not survey data; peak labels point to the kit summit nearest the real bearing. Structures, vegetation, terrace details, snow cover and weather are illustrative. Use the game for entertainment only.
+The playable world uses 1:4 scale: four mapped metres are one metre to walk, and people and houses are life-size. The scale is set in geography.js. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The surrounding mountains come from the ABC trail kit and are not survey data; peak labels point to the kit summit nearest the real bearing. Structures, vegetation, terrace details, snow cover and weather are illustrative. Use the game for entertainment only.
 
 ## Map data
 

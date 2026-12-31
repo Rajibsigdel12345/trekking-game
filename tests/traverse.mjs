@@ -30,7 +30,7 @@ try{
   }
   window.cross=()=>{
    assist=true;keys={KeyW:true,ShiftLeft:true}
-   for(let i=0;i<220000&&panel.hidden&&p.next<stops.length;i++){
+   for(let i=0;i<440000&&panel.hidden&&p.next<stops.length;i++){
     const next=p.next
     update(1/90)
     if(p.next!==next&&p.next<stops.length)camp()

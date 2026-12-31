@@ -24,7 +24,7 @@ export function forest(scene,trees,ground,point,nearest,[first,end],clear,open){
   grow(x,s,y,kitT(p.at),p.distance,h)
  }
  // Extra trees fill the slopes. They stand beyond the obstacle strip, so movement is unchanged.
- for(let i=0;i<32000;i++){
+ for(let i=0;i<64000;i++){
   const at=first+rnd()*(end-first),t=kitT(at)
   if(t>742||rnd()<T.MathUtils.smoothstep(t,640,742))continue
   const p=point(at),a=rnd()*6.283,r=18+rnd()**1.35*290
@@ -32,7 +32,7 @@ export function forest(scene,trees,ground,point,nearest,[first,end],clear,open){
   if(near.distance<17||near.distance<60&&(nearest(x,s).distance<17||!clear(x,s)))continue
   if(fbm(x*.02,s*.02,3)<-.22||kitT(near.at)<172&&near.distance<70&&rnd()<.4)continue
   const y=Math.min(ground(x,s),ground(x+3,s),ground(x,s+3))
-  if(y>150||Math.abs(ground(x+2,s)-ground(x-2,s))>9)continue
+  if(y>300||Math.abs(ground(x+2,s)-ground(x-2,s))>9)continue
   if(near.distance<60){grow(x,s,y,t,near.distance,2+rnd()*7);continue}
   let kind=kinds(t)
   if(kind==='bamboo')kind='rhodo'

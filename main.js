@@ -9,7 +9,7 @@ import {hud,atlasMap} from './hud.js'
 import {ambience,soundOn,soundReady} from './ambience.js'
 import * as T from 'three'
 import {save,rank,ranks,reward} from './campaign.js'
-import {datum} from './geography.js'
+import {datum,scale as unit} from './geography.js'
 import {user,fresh,advance,nearest,stops,route,clamp,aim,scale,camps,point as spot,kit,trek,treks,reach} from './game.js'
 import {motion,steer,gait} from './locomotion.js'
 import {riding,place,drive,roll,knock} from './riding.js'
@@ -32,7 +32,7 @@ import {condition,tick,rest,weather,tiers,slots,price,purchase,cap} from './surv
 const $=id=>document.getElementById(id)
 const renderer=new T.WebGLRenderer({antialias:true})
 document.body.prepend(renderer.domElement)
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.08,9000)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.08,kit?9000:18000)
 let detail=1
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(detail>1)renderer.setSize(innerWidth*detail,innerHeight*detail,false)}
 const sharpen=matchMedia('(pointer:coarse)').matches?crisp(k=>{detail=k;resize()}):null
@@ -76,7 +76,7 @@ const draw=graphics(renderer,scene,camera)
 const horizon=skyline(scene,renderer,sun,kit)
 const effects=ambience(scene,floor)
 const local=localGuide(scene,hero),guide=local.root
-const host=kit?{x:spot(6).x+2.4,s:spot(6).s}:byPath(camps[0].at+40,3.4)
+const host=kit?{x:spot(6).x+2.4,s:spot(6).s}:byPath(camps[0].at+20,3.4)
 guide.position.set(host.x,floor(host.x,host.s)+.02,-host.s)
 guide.rotation.y=Math.PI
 let assist=false
@@ -125,6 +125,8 @@ const gear=i=>user.wear[i]>0?user.gear[i]:0
 const run=kit?user.kitRuns?.[trek]:user.run
 // Runs saved when the trek began at Chhomrong count two stops fewer.
 if(!kit&&run&&!run.stops)run.next+=2
+// Places are saved in game units: find them again when the scale has changed.
+if(!kit&&run&&run.unit!==unit&&Number.isFinite(run.at)){const {x,s}=spot(run.at);Object.assign(run,{x,s})}
 function keep(run){
  if(!kit){if(run)user.run=run;else delete user.run;return}
  user.kitRuns={...user.kitRuns,[trek]:run}
@@ -139,7 +141,7 @@ hero.root.rotation.order='YXZ'
 hero.root.rotation.y=-yaw
 air=tick(c,0,route.start,0,0,mood)
 function checkpoint(){
- if(!visit&&p.next<stops.length&&c.health>0)keep({...p,c,energy,stops:stops.length})
+ if(!visit&&p.next<stops.length&&c.health>0)keep({...p,c,energy,stops:stops.length,unit})
  persist()
 }
 onpagehide=checkpoint
@@ -570,7 +572,8 @@ function update(dt){
  if(energy>20)exhausted=false
  const mode=modes[ride]
  const sprint=(keys.ShiftLeft||keys.ShiftRight||stick.run)&&(mode.freeSprint||!exhausted)
- if(!exploring)air=tick(c,dt,elevation(p.s,floor(p.x,p.s)),moving?ride?(sprint?3:1.6)*mode.effort:sprint?3:jog?2:1:0,gear(1),mood)
+ // Hunger, cold and strain were balanced at 8 m to a unit: a leg costs the same at any scale.
+ if(!exploring)air=tick(c,kit?dt:dt*unit/8,elevation(p.s,floor(p.x,p.s)),moving?ride?(sprint?3:1.6)*mode.effort:sprint?3:jog?2:1:0,gear(1),mood)
  if(!c.health){
   keep();persist()
   menu('Rescue','The team returned you to the village. Rest at checkpoints and use supplies from your pack.',[['Restart',reset]])
