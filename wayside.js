@@ -1,13 +1,14 @@
 import * as T from 'three'
 import {point,nearest,bearing,camps,first,end,datum,scale} from './classic.js'
 import {features} from './mapped.js'
-import {matrix,instances,wind,board,foundation} from './kit-models.js'
+import {matrix,instances,wind,board,foundation,fading,always,never,leafReach} from './kit-models.js'
 import {kitT,smooth,along} from './kit-ground.js'
 import {water} from './materials.js'
 import {riverCell,pondLevel,roof} from './valley.js'
 
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
+let shrubPicture
 const stretch=160,straw=new T.Color()
 // Stone steps currently laid out, by unit cell, so feet can land on them.
 const steps=new Map(),stepKey=(x,s)=>Math.floor(x)+4096*Math.floor(s)
@@ -107,8 +108,10 @@ export function wayside(scene,ground,floorAt,solids){
     const [x,,z]=o.elements.slice(12,15),dry=smooth(600,800,kitT(nearest(x,-z).at)),v=.8+i*53%100/250
     mesh.setColorAt(i,straw.setRGB((.27+.38*dry)*v,(.4+.1*dry)*v,(.09+.1*dry)*v))
    })
+   if(k==='shrub')mesh.material=shrubPicture??=fading(mesh.material,leafReach,always)
    group.add(mesh)
   }
+  group.userData.bushes=lists.shrub??[]
   group.userData.steps=laid
   scene.add(group)
   return group
@@ -121,6 +124,26 @@ export function wayside(scene,ground,floorAt,solids){
   const p=point(at),a=bearing(point(at-5),point(at+5)),x=p.x+2.15*Math.cos(a),s=p.s-2.15*Math.sin(a)
   board(scene,'WAY TO ABC \u2191',((end-at)/1000).toFixed(1)+' km',x,ground(x,s),s,-a,.42,'Annapurna trail')
  }
+ // Shrubs near the trekker have real stems and leaves.
+ const room=300,bushes=['bush_a','bush_b'].flatMap(k=>instances(k,Array(room).fill(new T.Matrix4())))
+ for(const m of bushes){m.material=fading(m.material,never,leafReach);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0;scene.add(m)}
+ let lastX=Infinity,lastS=Infinity,lastReach=0
+ function growBushes(x,s){
+  lastX=x;lastS=s;lastReach=leafReach.value
+  const close=[]
+  for(const p of patches)for(const m of p.group?.userData.bushes??[]){
+   const d=Math.hypot(m.elements[12]-x,m.elements[14]+s)
+   if(d<lastReach+5)close.push([d,m])
+  }
+  close.sort((a,b)=>a[0]-b[0])
+  for(const m of bushes)m.count=0
+  for(const [,m] of close){
+   // The same shrub must get the same model every time.
+   const mesh=bushes[Math.abs(Math.floor(m.elements[12]*7))%2]
+   if(mesh.count<room)mesh.setMatrixAt(mesh.count++,m)
+  }
+  for(const m of bushes){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;if(m.count)m.computeBoundingSphere()}
+ }
  let detail=0
  return (x,s,scale)=>{
   const plants=scale>1?460:scale===1?380:scale>.8?240:120,reach=scale<.8?46:64
@@ -129,12 +152,13 @@ export function wayside(scene,ground,floorAt,solids){
    for(const p of patches)if(p.group){clear(p);p.group=null}
   }
   // One new stretch per frame keeps walking smooth.
-  let budget=1
+  let budget=1,changed=false
   for(const p of patches){
    const d=Math.hypot(p.middle.x-x,p.middle.s-s)
-   if(!p.group&&d<reach&&(budget-->0||d<30))p.group=plant(p.from,plants)
+   if(!p.group&&d<reach&&(budget-->0||d<30)){p.group=plant(p.from,plants);changed=true}
    else if(p.group&&d>reach+30){clear(p);p.group=null}
   }
+  if(changed||leafReach.value!==lastReach||Math.hypot(x-lastX,s-lastS)>3)growBushes(x,s)
  }
  function clear(p){
   for(const t of p.group.userData.steps)for(let u=Math.floor(t.x-1.3);u<=t.x+1.3;u++)for(let v=Math.floor(t.s-1.3);v<=t.s+1.3;v++){
