@@ -45,7 +45,7 @@ try{
  await page.screenshot({path:'test-results/abc-start.jpg'})
  await page.keyboard.press('m')
  await page.screenshot({path:'test-results/abc-map.jpg'})
- for(let i=0;i<8;i++){
+ for(let i=0;i<10;i++){
   await page.locator('[data-camp="'+i+'"] text').click({timeout:5000})
   await page.waitForFunction(()=>document.querySelector('#objective').textContent.includes('M to return'),null,{timeout:5000})
   await page.keyboard.press('m')
@@ -54,12 +54,12 @@ try{
  const result=await page.evaluate(()=>window.cross())
  console.log(result)
  console.log(await page.evaluate(()=>window.metrics()))
- assert.equal(result[0],7)
+ assert.equal(result[0],9)
  await page.getByText('Explore base camp',{exact:true}).click()
  const [distance,reward,next]=await page.evaluate(()=>window.roam())
  assert.ok(distance>.2)
  assert.equal(reward,0)
- assert.equal(next,7)
+ assert.equal(next,9)
  await page.screenshot({path:'test-results/abc-snow.jpg'})
  await page.keyboard.press('h')
  assert.deepEqual(await page.evaluate(()=>window.readFog()),[.006,6])

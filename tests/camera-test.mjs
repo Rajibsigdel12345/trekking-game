@@ -26,7 +26,7 @@ try{
  await page.keyboard.down('w')
  await page.waitForTimeout(1300)
  await page.keyboard.up('w')
- assert.ok((await state()).s>0)
+ assert.ok((await state()).s>start.s)
  await page.waitForTimeout(4050)
  await page.screenshot({path:'test-results/first-person.jpg'})
  await page.keyboard.press('Escape')

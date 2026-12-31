@@ -9,6 +9,7 @@ import {hud,atlasMap} from './hud.js'
 import {ambience,soundOn,soundReady} from './ambience.js'
 import * as T from 'three'
 import {save,rank,ranks,reward} from './campaign.js'
+import {datum} from './geography.js'
 import {user,fresh,advance,nearest,stops,route,clamp,aim,scale,camps,point as spot,kit,trek,treks,reach} from './game.js'
 import {motion,steer,gait} from './locomotion.js'
 import {riding,place,drive,roll,knock} from './riding.js'
@@ -56,7 +57,7 @@ const {obstacles,floor,footing,updateForest}=area
 // The kit has no drifting mist in clear weather.
 scene.userData.clearAir=!!kit
 // Metres above the sea for a spot on the walking surface.
-const elevation=(s,y)=>kit?kit.elevation(s,y):route.start+scale*y
+const elevation=(s,y)=>kit?kit.elevation(s,y):datum+scale*y
 const prints=tracks(renderer)
 // Snow underfoot, 0 to 1: what lies there and what is falling. Nothing on bridges.
 const snowAt=(x,s)=>{const n=area.snowCover(x,s);return n<0?-1:Math.min(1,n+snowfall.value*.9)}
@@ -75,16 +76,20 @@ const draw=graphics(renderer,scene,camera)
 const horizon=skyline(scene,renderer,sun,kit)
 const effects=ambience(scene,floor)
 const local=localGuide(scene,hero),guide=local.root
-const host=kit?{x:spot(6).x+2.4,s:spot(6).s}:{x:3.4,s:5}
+const host=kit?{x:spot(6).x+2.4,s:spot(6).s}:byPath(camps[0].at+40,3.4)
 guide.position.set(host.x,floor(host.x,host.s)+.02,-host.s)
 guide.rotation.y=Math.PI
 let assist=false
+function byPath(at,side){
+ const a=spot(at),b=spot(at+8),q=Math.atan2(b.x-a.x,b.s-a.s)
+ return {x:a.x+side*Math.cos(q),s:a.s-side*Math.sin(q)}
+}
 function talk(){
  // Whoever is nearer: people on the trail, or the guide in the village.
  const friend=folk.near(p.x,p.s)
  if(friend&&(visit||friend.far<Math.hypot(p.x-host.x,p.s-host.s)))return folk.ask(p.x,p.s)
  if(Math.hypot(p.x-camps[0].x,p.s-camps[0].s)>12){note('The guide is at '+camps[0].name);return}
- menu(camps[0].name,kit?kit.guide+' Press M for the route, R to rest at a stop and I for supplies.':'Follow the flags up the Modi Khola valley to Machhapuchhre Base Camp, then turn west for Annapurna Base Camp. Press M for the route, R to rest at a gate and I for supplies.',[['Follow trail with W',()=>{assist=true}],['Walk freely',()=>{assist=false}]])
+ menu(camps[0].name,kit?kit.guide+' Press M for the route, R to rest at a stop and I for supplies.':'Cross the long bridge to Jhinu Danda and climb the stone steps to Chhomrong. Follow the flags up the Modi Khola valley to Machhapuchhre Base Camp, then turn west for Annapurna Base Camp. Press M for the route, R to rest at a gate and I for supplies.',[['Follow trail with W',()=>{assist=true}],['Walk freely',()=>{assist=false}]])
 }
 let p=fresh(),yaw=aim(p,stops[0]),pitch=.105,zoom=4.45,stride=0,jog=false,energy=100,keys={},drag=false
 let walk=motion()
@@ -118,11 +123,13 @@ const outside=()=>tick(c,0,visit?.camp.h??elevation(p.s,floor(p.x,p.s)),0,gear(1
 // Worn-out gear gives nothing.
 const gear=i=>user.wear[i]>0?user.gear[i]:0
 const run=kit?user.kitRuns?.[trek]:user.run
+// Runs saved when the trek began at Chhomrong count two stops fewer.
+if(!kit&&run&&!run.stops)run.next+=2
 function keep(run){
  if(!kit){if(run)user.run=run;else delete user.run;return}
  user.kitRuns={...user.kitRuns,[trek]:run}
 }
-if(run&&Number.isInteger(run.next)&&run.next>=0&&run.next<stops.length&&Number.isFinite(run.at)&&run.at>=0&&run.at<=route.distanceMeters&&
+if(run&&Number.isInteger(run.next)&&run.next>=0&&run.next<stops.length&&Number.isFinite(run.at)&&run.at>=camps[0].at&&run.at<=route.finish.at&&
  Number.isFinite(run.x)&&Number.isFinite(run.s)&&nearest(run.x,run.s,run.at).distance<=reach&&
  Object.keys(c).every(k=>Number.isFinite(run.c?.[k]))&&[run.distance,run.gain,run.time,run.energy].every(Number.isFinite)&&!user.history.some(h=>h.token===run.token)){
  p=run;c=run.c;energy=run.energy;yaw=aim(p,stops[p.next])
@@ -132,7 +139,7 @@ hero.root.rotation.order='YXZ'
 hero.root.rotation.y=-yaw
 air=tick(c,0,route.start,0,0,mood)
 function checkpoint(){
- if(!visit&&p.next<stops.length&&c.health>0)keep({...p,c,energy})
+ if(!visit&&p.next<stops.length&&c.health>0)keep({...p,c,energy,stops:stops.length})
  persist()
 }
 onpagehide=checkpoint
@@ -397,13 +404,13 @@ function lead(px,ps,x,s,r=.2){
  const gap=walls.gap(x,s)
  return gap<.14&&gap<=walls.gap(px,ps)?[px,ps]:[x,s]
 }
-const dogs=companions(scene,{surface:soft,settle:lead,spot,nearest,scale,length:route.distanceMeters,narrow:!!kit})
+const dogs=companions(scene,{surface:soft,settle:lead,spot,nearest,scale,begin:camps[0].at,length:route.finish.at,narrow:!!kit})
 for(const d of dogs.pack)d.model.root.userData.mover=true
 const moment=moments(hero,()=>{effects.cue('drink');effects.cue('ahh');folk.tell('drink')})
 const sense=feel({effects,hero,snowAt,floor:footing})
 // Other people on the trail, and the places they have something to tell about.
 const places=camps.map(c=>({at:c.at,topic:topic(c.name)})).concat(kit?[]:landmarks.map(([at,name])=>({at,topic:topic(name)})))
-const folk=trekkers(scene,hero,{surface:soft,around,spot,nearest,scale,length:route.distanceMeters,sites:places,trek,others,cue:effects.cue,snowy:()=>snowfall.value>.55,
+const folk=trekkers(scene,hero,{surface:soft,around,spot,nearest,scale,begin:camps[0].at,length:route.finish.at,sites:places,trek,others,cue:effects.cue,snowy:()=>snowfall.value>.55,
  // Far from the walker the middle of the path will do.
  settle:(px,ps,x,s)=>Math.hypot(x-p.x,s-p.s)<26?lead(px,ps,x,s,.27):kit?area.confine(px,ps,x,s):[x,s],
  tread(foot,side,far){const snow=snowAt(foot.x,foot.s);if(snow>=0)prints.press('boot',foot.x+.06*Math.sin(foot.yaw),foot.s+.06*Math.cos(foot.yaw),foot.yaw,.8,side<0);if(far<12)effects.cue('step',{far,snow})}})
@@ -716,7 +723,7 @@ function render(){
  $('title').textContent=route.name+(ride?' / '+modes[ride].name:'')
  $('objective').textContent=visit?visit.camp.name+' - M to return':p.next===stops.length?'Explore - T weather - Y time - H fog':target.name+'  ·  '+Math.round(Math.max(Math.abs(t-p.at),scale*Math.hypot(target.x-x,target.s-s)))+' m'
  $('height').textContent=Math.round(elevation(s,y)).toLocaleString('en-US')+' m'
- $('trail').value=clamp(p.at/route.distanceMeters,0,1);hud(p,c,energy,yaw)
+ $('trail').value=clamp((p.at-camps[0].at)/route.distanceMeters,0,1);hud(p,c,energy,yaw)
  const risk=c.strain>55?'Altitude · Rest at camp':c.cold>55?'Cold · Seek shelter':c.water<25?'Drink water · I':c.food<25?'Eat food · I':''
  $('status').innerHTML=mood.badge+weather[air.w]+' · '+Math.round(air.temp)+'°C · '+mood.time+(risk?'<br><b>'+risk+'</b>':'')
  scene.fog.density=air.w===2||air.w===7?.015:.00024+air.w*.00017

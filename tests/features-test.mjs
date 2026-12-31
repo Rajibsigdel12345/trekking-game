@@ -19,7 +19,7 @@ async function desktop(){
  await hook(page);await page.goto(url,{timeout:80000});await ready(page)
  const get=()=>page.evaluate(()=>window.T.state()),key=k=>page.keyboard.press(k),click=name=>page.getByRole('button',{name}).first().click()
  const ok=(name,v)=>{assert.ok(v,name);console.log('pass',name)}
- await key('e');ok('guide talks at Chhomrong',(await get()).text.includes('Modi Khola'))
+ await key('e');ok('guide talks at New Bridge',(await get()).text.includes('Modi Khola'))
  await click('Follow trail with W');ok('guide starts assist',(await get()).assist)
  await key('f');ok('F toggles assist off',!(await get()).assist)
  await key('c');ok('C toggles jog',(await get()).jog)
@@ -42,7 +42,7 @@ async function desktop(){
  const pts=[];for(let i=0;i<3;i++){pts.push(...await page.evaluate(()=>[...document.querySelectorAll('#lookout span')].map(e=>[parseFloat(e.style.left)/innerWidth,parseFloat(e.style.top)/100])));await key('ArrowRight');await page.waitForTimeout(350)}
  ok('peak labels on screen '+JSON.stringify(pts.map(p=>p.map(v=>+v.toFixed(2)))),pts.every(([a,b])=>a>.05&&a<.95&&b>.08&&b<.8))
  await key('g');ok('G closes peaks',!(await get()).peaks)
- await page.evaluate(()=>{T.go(4000)});await key('e');ok('guide only at start',(await get()).toast.includes('guide is at Chhomrong'))
+ await page.evaluate(()=>{T.go(4000)});await key('e');ok('guide only at start',(await get()).toast.includes('guide is at New Bridge'))
  await page.evaluate(()=>dispatchEvent(new Event('pagehide')))
  await page.reload();await ready(page);let s=await get();ok('reload resumes trek and gear',Math.abs(s.p.at-4000)<40&&s.user.gear[0]===1&&s.user.quality[0]===1)
  await page.evaluate(()=>T.done());await key('t');s=await get();ok('T toggles snow at base camp',[0,6].includes(s.air.w))
@@ -52,7 +52,7 @@ async function desktop(){
  await page.evaluate(()=>dispatchEvent(new Event('pagehide')));await page.reload();await ready(page)
  await page.evaluate(()=>{T.set('strain',99);T.set('health',.001)})
  await page.waitForFunction(()=>T.state().text.includes('Rescue'),null,{timeout:8000});ok('rescue at zero health',true)
- await click('Restart');s=await get();ok('restart returns to Chhomrong',s.p.at===0&&s.c.health>99)
+ await click('Restart');s=await get();ok('restart returns to New Bridge',s.p.at===-3888&&s.c.health>99)
  assert.deepEqual(errors,[]);await page.close()
 }
 async function phone(){

@@ -1,12 +1,12 @@
-﻿import {camps} from './geography.js'
+﻿import {camps,datum} from './geography.js'
 import {Vector3} from 'three'
 
 // Kit summits in the game's east/north frame: name, real elevation, x, s, scene height.
 const south=['Annapurna South',7219,-1394,1174,1449],main=['Annapurna I',8091,-1058,3747,1885],fish=['Machhapuchhre',6993,2821,976,1205]
 const classicViews=[
- {camp:6,title:'Machhapuchhre Base Camp',yaw:1.85,tilt:.34,width:.98,peaks:[fish]},
- {camp:7,title:'Annapurna Sanctuary',yaw:-1.22,tilt:.3,width:1.6,peaks:[south,main]},
- {camp:7,title:'South face from Annapurna Base Camp',yaw:-.7,tilt:.38,width:.95,peaks:[main]}
+ {camp:-2,title:'Machhapuchhre Base Camp',yaw:1.85,tilt:.34,width:.98,peaks:[fish]},
+ {camp:-1,title:'Annapurna Sanctuary',yaw:-1.22,tilt:.3,width:1.6,peaks:[south,main]},
+ {camp:-1,title:'South face from Annapurna Base Camp',yaw:-.7,tilt:.38,width:.95,peaks:[main]}
 ]
 // Kit trails: summits in the kit's own metres, seen from their camps.
 function kitViews({id,camps,ground}){
@@ -50,7 +50,7 @@ export function lookout(camera,kit){
   compose()
  }
  function compose(){
-  const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps[camp],y:(camps[camp].h-2160)/8+9}
+  const {camp,eye,yaw,tilt,width,peaks}=views[index],p=eye??{...camps.at(camp),y:(camps.at(camp).h-datum)/8+9}
   camera.position.set(p.x,p.y,-p.s)
   camera.rotation.set(tilt,-yaw,0,'YXZ')
   camera.fov=Math.max(34,Math.min(100,2*Math.atan(Math.tan(width/2)/camera.aspect)*180/Math.PI))

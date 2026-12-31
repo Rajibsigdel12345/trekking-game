@@ -8,23 +8,29 @@ import {boxMaterial,matrix,scenery,board} from './kit-models.js'
 import {terrainMaterial,surround,weights,along} from './kit-ground.js'
 import {street} from './kit-village.js'
 import * as T from 'three'
-import {route,point,nearest,clamp,camps,bearing,scale} from './classic.js'
+import {route,point,nearest,clamp,camps,bearing,scale,first,end,datum,span} from './classic.js'
 import {terrain} from './geography.js'
 
 // The mesh and IK sample identical triangles. Blend a narrow walking bench
 // into the DEM, retaining the valley sides and ridgelines further away.
 const heights=new Map()
-export const block=[-312,1504,-312,1888]
+export const block=[-312,1504,-472,1888]
 function vertex(x,s){
  const key=x+4096*s
  if(!heights.has(key)){
   const p=nearest(x,s)
   const blend=T.MathUtils.smoothstep(p.distance,1.8,13)
-  let h=T.MathUtils.lerp(p.h,terrain(x,s),blend)
+  let h=T.MathUtils.lerp(p.h,terrain(x,s),blend),d=p.distance
+  const over=span(p.at)
+  // Open air under the long bridge, falling away from both rims.
+  if(over){
+   const rim=T.MathUtils.smoothstep(Math.min(p.at-over[0],over[1]-p.at),0,24)
+   h=Math.min(terrain(x,s),p.h-2-14*rim);d=Math.max(8,d)
+  }
   for(const camp of camps){
-   const d=Math.hypot(x-camp.x,s-camp.s)
+   const away=Math.hypot(x-camp.x,s-camp.s)
    const radius=camp.at===0?2:camp.at>17500?13:8
-   if(d<radius+5)h=T.MathUtils.lerp(camp.h,h,T.MathUtils.smoothstep(d,radius,radius+5))
+   if(away<radius+5)h=T.MathUtils.lerp(camp.h,h,T.MathUtils.smoothstep(away,radius,radius+5))
   }
   // Farm benches below Chhomrong and the stream bed under its footbridge.
   if(s<135&&s>0&&Math.abs(x)<95){
@@ -36,7 +42,7 @@ function vertex(x,s){
    h-=22*(1-T.MathUtils.smoothstep(channel,1,4))*(1-T.MathUtils.smoothstep(p.distance,5,9))
   h=bedAt(x,s,h,p.distance)
   // Beyond the walkable strip the slopes climb into the kit's mountains.
-  heights.set(key,{y:surround(x,s,(h-route.start)/scale),d:p.distance})
+  heights.set(key,{y:surround(x,s,(h-datum)/scale),d})
  }
  return heights.get(key)
 }
@@ -110,7 +116,7 @@ export function landscape(scene){
  const wa=new Uint8Array(offsets.length*4),wb=new Uint8Array(offsets.length*4),normal=geo.attributes.normal
  for(let i=0;i<offsets.length;i++){
   const x=xyz[3*i],y=xyz[3*i+1],s=-xyz[3*i+2]
-  const p=offsets[i]<8?nearest(x,s):null,q=p?{at:p.at,y:(p.h-route.start)/scale}:along(x,s)
+  const p=offsets[i]<8?nearest(x,s):null,q=p?{at:p.at,y:(p.h-datum)/scale}:along(x,s)
   const w=weights(x,y,s,normal.getY(i),q.at,q.y,p?p.distance:q.distance)
   for(let k=0;k<4;k++){wa[4*i+k]=Math.min(255,w[k]*127.5);wb[4*i+k]=Math.min(255,w[4+k]*127.5)}
  }
@@ -125,11 +131,11 @@ export function landscape(scene){
  }
  function stone(x,y,s,w,h,d,turn,small){
   const n=Math.floor(Math.abs(x*17+s*29))
-  const alpine=y*scale+route.start>3190,name=alpine?'boulder_alpine':w>.95?'boulder_big':'boulder_'+'abc'[n%3]
+  const alpine=y*scale+datum>3190,name=alpine?'boulder_alpine':w>.95?'boulder_big':'boulder_'+'abc'[n%3]
   put(name,matrix(x,y-h*.25,s,turn+n%6,w*2.1,h*2.4,d*2.1),small?90:w>.9?330:200)
  }
- for(let i=0;i<8500;i++){
-  const t=point(rnd()*route.distanceMeters)
+ for(let i=0;i<10100;i++){
+  const t=point(first+rnd()*(end-first))
   const x=t.x+rnd()*110-55,s=t.s+rnd()*110-55
   const d=nearest(x,s).distance
   if(s<137&&Math.abs(x)<80&&rnd()<.93)continue
@@ -138,7 +144,7 @@ export function landscape(scene){
   if(d<3.1||camps.some(p=>Math.hypot(p.x-x,p.s-s)<16))continue
   const h=2+rnd()*7
   let crown=0
-  if(y*scale+route.start>3190||rnd()<.12)stone(x,y,s,h*.19,h*.16,h*.17,0)
+  if(y*scale+datum>3190||rnd()<.12)stone(x,y,s,h*.19,h*.16,h*.17,0)
   else {rnd();crown=plant(x,y,s,h)}
   if(d<16)objects.push({x,s,r:.75,crown})
  }
@@ -177,8 +183,8 @@ export function landscape(scene){
  const added=[]
  const foliage=wayside(scene,ground,floor,()=>[...objects,...added])
  // Loose stones between the obstacles.
- for(let i=0;i<5200;i++){
-  const p=point(rnd()*route.distanceMeters),x=p.x+rnd()*14-7,s=p.s+rnd()*14-7
+ for(let i=0;i<6200;i++){
+  const p=point(first+rnd()*(end-first)),x=p.x+rnd()*14-7,s=p.s+rnd()*14-7
   if(nearest(x,s).distance<1.75||p.h<3300&&rnd()<.55)continue
   const w=.1+rnd()**2*.34
   stone(x,ground(x,s),s,w,w*.8,w*.9,rnd()*6,true)
@@ -201,6 +207,6 @@ export function landscape(scene){
   }
  }
  props.finish()
- const canopy=forest(scene,trees,ground,point,nearest,route.distanceMeters,(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
+ const canopy=forest(scene,trees,ground,point,nearest,[first,end],(x,s)=>!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
  return {trees:canopy.trees,obstacles:objects.concat(added,posts.filter(o=>nearest(o.x,o.s).distance-o.r>2.4)),posts,updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
 }

@@ -39,7 +39,7 @@ assert grid.min()>0 and grid.max()<8900
 print(grid.min(),grid.max())
 grid[::2,::2].tofile('public/annapurna-heights.bin')
 grid[:501:2,::2].tofile('public/foothills.bin')
-grid[320:891,320:779].tofile('public/corridor.bin')
+grid[240:891,320:779].tofile('public/corridor.bin')
 rasterize(ice,out_shape=grid.shape,transform=Affine(4,0,-1602,0,4,-1602),default_value=255,dtype='uint8').tofile('public/glacier.bin')
 for j in range(2,5):
     grid[j*250:j*250+251].tofile(f'public/ridge-{j}.bin')

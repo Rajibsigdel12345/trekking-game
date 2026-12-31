@@ -10,14 +10,14 @@ const pairs=[['friends','Suman','Maya',1.3],['porters','Bishnu','Pemba',1.15],['
 
 // world: {surface,settle,spot,nearest,scale,length,sites:[{at,topic}],trek,others,tread(foot,person,far),cue}
 export function trekkers(scene,hero,world){
- const {spot,nearest,scale,length,surface}=world,goal=words.goals[world.trek]
+ const {spot,nearest,scale,begin:origin,length,surface}=world,goal=words.goals[world.trek]
  const talk=stage((text,voice)=>world.cue('speak',{text,...voice}))
  const you={name:'You',color:'#ffca36',voice:{pitch:1,rate:1},head:()=>hero.eyes.getWorldPosition(new T.Vector3())}
  const parties=pairs.map(([kind,a,b,pace],i)=>({kind,pace,i,at:0,way:1,on:false,wait:0,mode:'walk',since:0,met:-1e9,told:0,here:Infinity,members:[a,b].map(n=>person(scene,hero,n))}))
  for(const q of parties)for(const m of q.members){m.party=q;world.others.push(m.body)}
  world.frame=0;let time=0,was=null,heard=false,first=true,meeting=-1e9,pending=null,ear=null,face=0,salute=0,saluting=0
  const seen=new Map(),used=new Map(),events=new Map()
- const lane=(at,side)=>{const a=spot(clamp(at,0,length)),k=at>length-3*scale?-2:2,b=spot(clamp(at,0,length)+k*scale),q=Math.atan2((b.x-a.x)*k,(b.s-a.s)*k);return {x:a.x+Math.cos(q)*side,s:a.s-Math.sin(q)*side,yaw:q}}
+ const lane=(at,side)=>{const a=spot(clamp(at,origin,length)),k=at>length-3*scale?-2:2,b=spot(clamp(at,origin,length)+k*scale),q=Math.atan2((b.x-a.x)*k,(b.s-a.s)*k);return {x:a.x+Math.cos(q)*side,s:a.s-Math.sin(q)*side,yaw:q}}
  // The lines not heard for longest, with this trek's names filled in.
  const pick=(list,extra={})=>{
   const lines=[...list].sort((a,b)=>(used.get(a)??0)-(used.get(b)??0))[0];used.set(lines,time+1)
@@ -26,13 +26,13 @@ export function trekkers(scene,hero,world){
  const say=(party,lines,level,done)=>talk.play(lines,{a:party.members[0],b:party.members[1],you},level,done)
  function put(m,x,s,yaw){m.x=x;m.s=s;m.yaw=yaw;m.m=motion();m.stuck=0;m.tight=0;m.push=0;m.owed=0;gait(m.m,1/60,m,yaw,0,0,false,surface,m.size)}
  function bring(party,at,way,mode='walk'){
-  party.at=clamp(at,0,length);party.way=way;party.on=true;party.mode=mode;party.since=time
+  party.at=clamp(at,origin,length);party.way=way;party.on=true;party.mode=mode;party.since=time
   party.members.forEach((m,i)=>{const c=spot(party.at),q=lane(party.at+(i?-.6:.6)*way*scale,i?-.42:.42),[x,s]=world.settle(c.x,c.s,q.x,q.s);put(m,x,s,q.yaw+(way<0?Math.PI:0))})
  }
  function send(party,wait){party.on=false;party.wait=wait;party.here=Infinity;for(const m of party.members){m.root.visible=false;m.body.r=0}if(talk.busy&&party.members.some(m=>Object.values(talk.cast).includes(m)))talk.stop()}
  // Where the next pair comes from: towards the walker from up ahead, or from behind at a quick pace.
  function arrive(party,o){
-  const ahead=o.at+o.way*(95+Math.random()*30)*scale,back=o.at-o.way*30*scale,inside=at=>at>6*scale&&at<length-6*scale
+  const ahead=o.at+o.way*(95+Math.random()*30)*scale,back=o.at-o.way*30*scale,inside=at=>at>origin+6*scale&&at<length-6*scale
   if(inside(ahead)&&(Math.random()<.6||!inside(back)))bring(party,ahead,-o.way)
   else if(inside(back)){bring(party,back,o.way);party.hurry=true}
   else party.wait=10
@@ -121,7 +121,7 @@ export function trekkers(scene,hero,world){
   if(wanted>.002&&went<wanted*.25){m.stuck+=dt;if(m.stuck>.7)m.tight=5}else m.stuck=Math.max(0,m.stuck-dt*2)
   m.tight=Math.max(0,m.tight-dt)
   // Never stand caught behind something: go on a little further along.
-  if(m.stuck>4){const g=lane(clamp(nearest(m.x,m.s,q.at).at+q.way*2.5*scale,0,length),0);put(m,g.x,g.s,m.yaw)}
+  if(m.stuck>4){const g=lane(clamp(nearest(m.x,m.s,q.at).at+q.way*2.5*scale,origin,length),0);put(m,g.x,g.s,m.yaw)}
   gait(m.m,dt,m,m.yaw,x-fromX,s-fromS,false,surface,m.size)
   if(m.m.landed&&far<26)world.tread(m.m.feet[m.m.landed],m.m.landed,far)
   // Solid for the walker, but they give way when somebody keeps pushing.
@@ -156,8 +156,8 @@ export function trekkers(scene,hero,world){
    if(was===null||Math.abs(o.at-was)/scale>30)begin(o);was=o.at
    for(const q of parties){
     if(!q.on){if((q.wait-=dt)<0)arrive(q,o);continue}
-    q.at=clamp(q.at,0,length);const [a,b]=q.members;q.here=Math.min(Math.hypot(a.x-o.x,a.s-o.s),Math.hypot(b.x-o.x,b.s-o.s))
-    if(q.here>150||q.mode==='walk'&&q.here>45&&(q.at<4*scale&&q.way<0||q.at>length-4*scale&&q.way>0)){send(q,15+Math.random()*25);continue}
+    q.at=clamp(q.at,origin,length);const [a,b]=q.members;q.here=Math.min(Math.hypot(a.x-o.x,a.s-o.s),Math.hypot(b.x-o.x,b.s-o.s))
+    if(q.here>150||q.mode==='walk'&&q.here>45&&(q.at<origin+4*scale&&q.way<0||q.at>length-4*scale&&q.way>0)){send(q,15+Math.random()*25);continue}
     decide(q,o,dt)
     if(q.mode==='join'&&(q.looked??0)<time){
      // Beside the walker's line there must be room; the open side of the picture comes first.
@@ -166,11 +166,11 @@ export function trekkers(scene,hero,world){
      q.beside=[q.way*1.05,-q.way*1.05,q.way*.7,-q.way*.7].find(room)??0
     }
     // The pair's place on the trail, and which side they keep to when somebody comes.
-    if(q.mode==='join'&&!o.side)q.at=clamp(nearest(a.x,a.s,q.at).at,0,length)
+    if(q.mode==='join'&&!o.side)q.at=clamp(nearest(a.x,a.s,q.at).at,origin,length)
     else if(q.mode==='walk'||q.mode==='greet'&&o.still<=.3){
      const lag=q.members.reduce((n,m,i)=>{const g=lane(q.at+q.way*(i?-.6:.6)*scale,0);return Math.max(n,Math.hypot(g.x-m.x,g.s-m.s))},0)
-     if(lag<2.2&&time>(q.chat??0))q.at=clamp(q.at+q.way*q.pace*(q.hurry?1.7:1)*(q.mode==='greet'?.5:1)*scale*dt,0,length)
-     if((q.at<=0||q.at>=length)&&q.here<60){q.way*=-1;q.met=time-70}
+     if(lag<2.2&&time>(q.chat??0))q.at=clamp(q.at+q.way*q.pace*(q.hurry?1.7:1)*(q.mode==='greet'?.5:1)*scale*dt,origin,length)
+     if((q.at<=origin||q.at>=length)&&q.here<60){q.way*=-1;q.met=time-70}
      if(q.here<9){const c=nearest(o.x,o.s,q.at),e=lane(c.at,1),k=(o.x-c.x)*(e.x-c.x)+(o.s-c.s)*(e.s-c.s);q.lean=k>=0?-.62:.62}else q.lean=undefined
     }
     q.members.forEach((m,i)=>{

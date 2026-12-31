@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fresh,advance,stops,route,trail,nearest,camps,point} from './game.js'
+import {span,terrain} from './geography.js'
 import {initial,routes,rank,reward,save,read} from './campaign.js'
 test('mapped trek follows the valley and turns west into the sanctuary',()=>{
  const p=fresh(),passed=[]
@@ -8,20 +9,29 @@ test('mapped trek follows the valley and turns west into the sanctuary',()=>{
   const stop=advance(p,t.x,t.s)
   if(stop)passed.push(stop.name)
  }
- assert.deepEqual(passed,['Sinuwa','Bamboo','Dovan','Himalaya','Deurali','Machhapuchhre Base Camp','Annapurna Base Camp'])
- assert.ok(route.distanceMeters>20900&&route.distanceMeters<21000)
- assert.ok(p.gain>1970&&p.gain<3500)
+ assert.deepEqual(passed,['Jhinu Danda','Chhomrong','Sinuwa','Bamboo','Dovan','Himalaya','Deurali','Machhapuchhre Base Camp','Annapurna Base Camp'])
+ assert.ok(route.distanceMeters>24700&&route.distanceMeters<24900)
+ assert.ok(p.gain>2650&&p.gain<4500)
  assert.ok(stops.at(-1).x<stops.at(-2).x)
- assert.equal(point(route.distanceMeters).h,4130)
+ assert.equal(point(route.finish.at).h,4130)
  for(const t of camps)assert.ok(Math.abs(nearest(t.x,t.s).at-t.at)<10)
  assert.equal(routes.length,1)
+})
+test('the trek starts at New Bridge and the long bridge hangs over its gorge',()=>{
+ assert.deepEqual(camps.slice(0,3).map(c=>[c.name,c.h]),[['New Bridge',1480],['Jhinu Danda',1720],['Chhomrong',2160]])
+ // Places measured from Chhomrong keep their numbers.
+ assert.equal(camps[2].at,0)
+ const [a,b]=span(-2500),middle=point((a+b)/2)
+ assert.ok(middle.h-terrain(middle.x,middle.s)>40)
+ for(let at=a;at<b;at+=8)assert.ok(Math.abs(point(at+8).h-point(at).h)<3)
+ for(let i=1;i<trail.length;i++)assert.ok(trail[i].at>trail[i-1].at)
 })
 test('out of order visits and off-trail movement do not advance the trek',()=>{
  const p=fresh()
  advance(p,stops[1].x,stops[1].s)
  assert.equal(p.next,0)
  advance(p,5000,5000)
- assert.equal(p.at,0)
+ assert.equal(p.at,camps[0].at)
 })
 test('rewards, save recovery and fictional trail migration',()=>{
  const u=initial()

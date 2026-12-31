@@ -4,13 +4,13 @@ Run npm.cmd install after a fresh checkout, then npm.cmd run dev. Open the local
 
 ## Annapurna Base Camp
 
-Start at Chhomrong. Press M for the north-up route map. Press F and hold W for assistance, or use WASD and the mouse to walk freely. V switches cameras, C toggles jogging and Shift sprints. Rest with R at the flags and manage supplies with I. Visit Sinuwa, Bamboo, Dovan, Himalaya, Deurali and Machhapuchhre Base Camp in order before the westward approach to Annapurna Base Camp.
+Start at New Bridge, cross the Jhinu long bridge to Jhinu Danda and climb to Chhomrong. Press M for the north-up route map. Press F and hold W for assistance, or use WASD and the mouse to walk freely. V switches cameras, C toggles jogging and Shift sprints. Rest with R at the flags and manage supplies with I. Visit Jhinu Danda, Chhomrong, Sinuwa, Bamboo, Dovan, Himalaya, Deurali and Machhapuchhre Base Camp in order before the westward approach to Annapurna Base Camp.
 
 The playable world uses 1:8 scale. Map distances follow the source polyline. Walked distance reflects the player's own path, which can cut across bends. Camp elevations are approximate. The surrounding mountains come from the ABC trail kit and are not survey data; peak labels point to the kit summit nearest the real bearing. Structures, vegetation, terrace details, snow cover and weather are illustrative. Use the game for entertainment only.
 
 ## Map data
 
-The track in data/annapurna.json is derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It was extracted with Overpass using highway ways in the box 28.405, 83.80, 28.54, 83.94. The shortest connected path between the Chhomrong, Machhapuchhre camp approach and ABC nodes was projected into local meters. Track columns are cumulative meters, east, north from the latitude/longitude origin. Use 97,900 meters per degree longitude and 110,830 per degree latitude.
+The track in data/annapurna.json is derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It was extracted with Overpass using highway ways in the box 28.405, 83.80, 28.54, 83.94. The shortest connected path between the Chhomrong, Machhapuchhre camp approach and ABC nodes was projected into local meters. The section from New Bridge to Chhomrong was added by extend-trail.py from the wider box 28.36, 83.78, 28.55, 83.95; distances are 0 at Chhomrong and negative below it. Track columns are cumulative meters, east, north from the latitude/longitude origin. Use 97,900 meters per degree longitude and 110,830 per degree latitude.
 
 The [regional build guide](REGION.md) documents Copernicus elevation, mapped sites, glacier outlines, licensing, limitations and regeneration.
 

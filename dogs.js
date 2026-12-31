@@ -123,7 +123,7 @@ export function companions(scene,world){
   const k=d.i?-1:1,wide=(o.ride?1.7:1.3)+.25*d.pick,behind=o.ride?2.4+.5*Math.abs(d.pick)+d.i*.5:.1+.35*Math.abs(d.pick)+d.i*.3
   return {x:o.x+cos*k*wide-sin*behind,s:o.s-sin*k*wide-cos*behind,near:.35,pace,look:Math.sin(time*.4+d.i*3)>.86}
  }
- const clampAt=at=>clamp(at,0,world.length)
+ const clampAt=at=>clamp(at,world.begin,world.length)
  function move(d,want,o,dt){
   let goal=0,angle=d.yaw
   if(want.x!==undefined&&!want.hold){

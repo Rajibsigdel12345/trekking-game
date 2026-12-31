@@ -18,7 +18,7 @@ try{
    window.gameplay=async()=>{
     const hash=async list=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(list.join('|'))))].map(b=>b.toString(16).padStart(2,'0')).join('')
     const heights=[]
-    for(let at=0;at<=route.distanceMeters;at+=4){
+    for(let at=camps[0].at;at<=route.finish.at;at+=4){
      const p=point(at),q=point(at+8),a=Math.atan2(q.x-p.x,q.s-p.s)
      for(const d of [-11,-6,-3,-1,-.5,0,.5,1,3,6,11])heights.push(floor(p.x+d*Math.cos(a),p.s-d*Math.sin(a)).toFixed(4))
     }

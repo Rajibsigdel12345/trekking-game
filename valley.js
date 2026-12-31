@@ -4,7 +4,7 @@ import {matrix,parts,foundation} from './kit-models.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
 import features from './data/valley.json' with {type:'json'}
-import {point,bearing,nearest,route,scale} from './classic.js'
+import {point,bearing,nearest,datum,span,scale} from './classic.js'
 
 const decks=new Map()
 const key=(x,s)=>Math.floor(x)+4096*Math.floor(s)
@@ -60,6 +60,8 @@ export function footingHeight(x,s,ground){
 }
 export function trailWorks(scene,ground,box,put,rnd){
  for(const [start,end] of [[0,192],...features.stairs,...features.bridges]){
+  // Suspension bridges: Chhomrong Khola and the long one below Jhinu.
+  const hung=start===1368||!!span(start+1)
   const bridge=features.bridges.some(([a])=>a===start)
   const count=Math.ceil((end-start)/scale/(bridge?.24:.51))
   const step=(end-start)/count
@@ -75,9 +77,9 @@ export function trailWorks(scene,ground,box,put,rnd){
    const corner=Math.hypot(point(at+8).x-point(at-8).x,point(at+8).s-point(at-8).s)
    const w=tight?.88:bridge?.99:(1.04+rnd()*.15)*T.MathUtils.clamp(corner*.58,.58,1)
    const d=step/scale*.54
-   const y=start===1368?(point(at).h-route.start)/scale+.22:ground(x,s)+(bridge?.22:.11)
+   const y=hung?(point(at).h-datum)/scale+.22:ground(x,s)+(bridge?.22:.11)
    const t={x,s,sin,cos,y,w,d}
-   const climb=start===1368?(point(at+8).h-point(at-8).h)/16:0
+   const climb=hung?(point(at+8).h-point(at-8).h)/16:0
    for(let u=Math.floor(x-2);u<=x+2;u++)for(let v=Math.floor(s-2);v<=s+2;v++){
     const k=key(u,v)
     if(!decks.has(k))decks.set(k,[])
@@ -87,14 +89,14 @@ export function trailWorks(scene,ground,box,put,rnd){
     box('timber',x,y-.1,s,2*w,.2,2*d,-angle)
     for(const side of [-1,1]){
      const X=x+side*cos*w,S=s-side*sin*w
-     if(start===1368){
+     if(hung){
       // Main cables rise from mid-span to the kit's portal towers.
       const t=(i+.5)/count,h=1.25+2.95*(2*t-1)**2,slope=Math.atan(11.8*(2*t-1)/(count*step/scale)+climb)
       box('steel',X,y+h,S,.06,.06,(2*d+.05)/Math.cos(slope),-angle,0,slope)
       if(i%2===0)box('steel',X,y+h/2,S,.018,h,.018)
      }
-     if(start!==1368&&i%4===0)box('timber',X,y+.48,S,.055,1.13,.055)
-     for(const h of [.43,.98])box(start===1368?'steel':'timber',X,y+h,S,start===1368?.03:.055,start===1368?.03:.055,2*d+.14,-angle,0,Math.atan(climb))
+     if(!hung&&i%4===0)box('timber',X,y+.48,S,.055,1.13,.055)
+     for(const h of [.43,.98])box(hung?'steel':'timber',X,y+h,S,hung?.03:.055,hung?.03:.055,2*d+.14,-angle,0,Math.atan(climb))
     }
    }else{
     const split=(rnd()-.5)*w
@@ -107,7 +109,7 @@ export function trailWorks(scene,ground,box,put,rnd){
     }
    }
   }
-  if(start===1368)towers(point(start),point(end))
+  if(hung)towers(point(start),point(end))
  }
 
  // Fit water ribbons to mapped river bends. Subdivide for the fine valley floor.
@@ -120,7 +122,7 @@ export function trailWorks(scene,ground,box,put,rnd){
    const len=Math.hypot(dx,ds)||1,w=width*1.3
    run+=Math.hypot(x-line[i-1].x,s-line[i-1].s)
    for(const f of [-1,-.5,0,.5,1]){
-    vertices.push(x+ds/len*w*f,(h-route.start)/scale,-s+dx/len*w*f)
+    vertices.push(x+ds/len*w*f,(h-datum)/scale,-s+dx/len*w*f)
     uv.push(f*2.7,-run)
    }
    const n=vertices.length/3
@@ -150,7 +152,7 @@ export function trailWorks(scene,ground,box,put,rnd){
    }
    const mesh=new T.Mesh(g,material)
    mesh.castShadow=mesh.receiveShadow=true
-   mesh.applyMatrix4(matrix(p.x,(p.h-route.start)/scale+.2,p.s,turn+flip,1.24,1,1))
+   mesh.applyMatrix4(matrix(p.x,(p.h-datum)/scale+.2,p.s,turn+flip,1.24,1,1))
    scene.add(mesh)
   }
  }

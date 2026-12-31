@@ -3,7 +3,7 @@ import {parts,matrix,instances} from './kit-models.js'
 import {kitT,along,fbm} from './kit-ground.js'
 
 // Kit trees. Close-up models near the trekker, crossed pictures further away.
-export function forest(scene,trees,ground,point,nearest,length,clear,open){
+export function forest(scene,trees,ground,point,nearest,[first,end],clear,open){
  let seed=90211
  const rnd=()=>(seed=seed*16807%2147483647)/2147483647
  const pick=a=>a[rnd()*a.length|0]
@@ -24,8 +24,8 @@ export function forest(scene,trees,ground,point,nearest,length,clear,open){
   grow(x,s,y,kitT(p.at),p.distance,h)
  }
  // Extra trees fill the slopes. They stand beyond the obstacle strip, so movement is unchanged.
- for(let i=0;i<27000;i++){
-  const at=rnd()*length,t=kitT(at)
+ for(let i=0;i<32000;i++){
+  const at=first+rnd()*(end-first),t=kitT(at)
   if(t>742||rnd()<T.MathUtils.smoothstep(t,640,742))continue
   const p=point(at),a=rnd()*6.283,r=18+rnd()**1.35*290
   const x=p.x+r*Math.cos(a),s=p.s+r*Math.sin(a),near=along(x,s)

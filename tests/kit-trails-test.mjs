@@ -134,9 +134,9 @@ async function trek(id){
  let s=await get();ok('completion rewards once',s.text.includes('Trek complete')&&s.user.xp>0&&s.user.history.length===1&&s.user.clears[0]===0)
  await click('Explore base camp');await key('t');ok('weather toggles at the end',[0,6].includes((await get()).air.w))
  // Switch through the menu.
- await key('n');await click(/^Chhomrong to/);await page.waitForURL(u=>!u.search,{timeout:20000})
+ await key('n');await click(/^New Bridge to/);await page.waitForURL(u=>!u.search,{timeout:20000})
  await page.waitForFunction(()=>!!window.K,null,{timeout:80000});s=await get()
- ok('menu switches to the Chhomrong trek and keeps XP',s.trek==='classic'&&s.names[0]==='Chhomrong'&&s.user.xp>0&&s.p.at===0)
+ ok('menu switches to the mapped trek and keeps XP',s.trek==='classic'&&s.names[0]==='New Bridge'&&s.user.xp>0&&s.p.at===-3888)
  assert.deepEqual(errors,[]);await page.close()
 }
 try{await Promise.all(['north','south','tilicho'].map(trek));console.log('Kit trail checks passed')}finally{await browser.close()}

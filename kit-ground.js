@@ -1,7 +1,7 @@
 // The kit's ground material, mountains and ground cover rules, fitted to the
 // game's route. Walkable heights near the trail still come from the game.
 import * as T from 'three'
-import {camps,trail} from './geography.js'
+import {camps,trail,datum} from './geography.js'
 import {snowfall,settled} from './materials.js'
 import features from './data/valley.json' with {type:'json'}
 import {base} from './kit-models.js'
@@ -13,7 +13,7 @@ export const smooth=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
 
 // Match route chainage to the kit's one kilometre trail by landmark, so each
 // stretch gets the kit scenery designed for that place.
-const stages=[[0,4],[900,168],[1368,199],[1445,262],[3862,330],[7329,404],[9570,500],[11513,560],[12407,645],[13540,700],[14394,750],[17809,840],[20906,996]]
+const stages=[[-3888,250],[-2359,250],[-2150,100],[-1650,100],[-1450,215],[-450,215],[0,4],[900,168],[1368,199],[1445,262],[3862,330],[7329,404],[9570,500],[11513,560],[12407,645],[13540,700],[14394,750],[17809,840],[20906,996]]
 export function kitT(at){
  let i=1
  while(i<stages.length-1&&at>stages[i][0])i++
@@ -40,7 +40,7 @@ function massifHeight(x,z){
  const y=low+k*lerp(lerp(field[j*size+i],field[j*size+i+1],a),lerp(field[(j+1)*size+i],field[(j+1)*size+i+1],a),b)
  return (y>260?260+(y-260)*1.34:y)+lift
 }
-const spine=trail.filter((_,i)=>i%16===0).map(p=>({...p,y:(p.h-camps[0].h)/8}))
+const spine=trail.filter((_,i)=>i%16===0).map(p=>({...p,y:(p.h-datum)/8}))
 const water=features.rivers.flatMap(r=>r.filter((_,i)=>i%2===0))
 // Nearest route sample for places too far out for geography.nearest().
 export function along(x,s){
@@ -152,7 +152,7 @@ export async function loadGround(px){
    float core=1.-smoothstep(.72,1.3,vTrail+(ragged-.35)*.9);
    float powder=laidSnow(vW.xz)*smoothstep(.36,.6,an.y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);
    for(int i=0;i<8;i++)w[i]*=(1.-core);
-   if(vW.z>-108.)w[6]+=core;else w[5]+=core;
+   if(vW.z>-108.&&vW.z<130.)w[6]+=core;else w[5]+=core;
    for(int i=0;i<7;i++)w[i]*=1.-powder*.97;
    w[7]+=powder*1.6;
    vec3 X=vec3(1.,0.,0.),B=vec3(0.,0.,-1.); vec3 Ts=an.x>an.z?vec3(0.,0.,1.):vec3(1.,0.,0.),Bs=vec3(0.,1.,0.);
