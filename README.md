@@ -54,7 +54,7 @@ To play on a phone in the same Wi-Fi, run npm run dev -- --port 5174 --host and 
 
 ## Name, pictures and search engines
 
-seo.js sets title, description and sharing picture for every trek with react-helmet. index.html has the same for readers without JavaScript. Set SITE_URL when building (for example SITE_URL=https://example.com npm run build) so that the addresses in the page head, robots.txt and sitemap.xml are complete.
+index.html supplies the shared SEO metadata and VideoGame structured data. seo.js updates the browser title and descriptions when a trek loads. The canonical URL and sitemap point to the landing page. Set SITE_URL to the production origin when building outside Netlify. On Netlify the build also accepts its URL variable.
 
 steady.js eases the camera over steps, bumps and walls. node tests/steady-test.mjs walks every trek in both views and fails if the camera jerks more than the kit's own walker does.
 
