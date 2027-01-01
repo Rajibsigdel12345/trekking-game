@@ -40,10 +40,16 @@ export function rawHeight(x, z) {
   y = T.carve(y, { t, d, ad, l, r, gw, x, z }) + base;
   return lerp(y, massif(x, z), smooth(d < 0 ? Math.max(gw + 23, T.keepLeft?.(t) ?? 0) : T.keepRight?.(t) ?? 48, 133, ad));
 }
+// Building sites near a place, looked up by stretches of 16 m instead of going through all of them every time.
+let sites = new Map(), counted = -1, firstPad = null;
+function padsBy(z) {
+  if (counted !== pads.length || firstPad !== pads[0]) { sites = new Map(); counted = pads.length; firstPad = pads[0]; }
+  const k = Math.floor(z / 16); let l = sites.get(k); if (!l) sites.set(k, l = pads.filter(p => Math.abs(p.z - (k + .5) * 16) < 33)); return l;
+}
 export function height(x, z) {
   let y = rawHeight(x, z);
   const ad = Math.abs(x - pathX(-z));
-  for (const p of pads) {
+  for (const p of padsBy(z)) {
     const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) + Math.abs(dz) > 24) continue;
     const c = Math.cos(p.rot), s = Math.sin(p.rot), u = Math.abs(dx * c - dz * s) - p.w / 2, v = Math.abs(dx * s + dz * c) - p.l / 2;
     const k = smooth(3.2, .5, Math.max(u, v)) * smooth(1.2, 2.4, ad); y = lerp(y, p.y, k);
@@ -53,7 +59,7 @@ export function height(x, z) {
 
 // ---- material: eight ground surfaces blended by vertex weights
 const LAYERS = ['forest_floor', 'grass', 'meadow', 'moraine', 'rock', 'dirt', 'paving', 'snow'], SIZE = [4, 3, 3, 4, 4, 3, 3, 4];
-const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = THREE.DefaultLoadingManager.resolveURL(src); });
 async function layerArray(base, suffix, px, srgb, flat) {
   const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d', { willReadFrequently: true });
   const data = new Uint8Array(px * px * 4 * LAYERS.length);
@@ -106,7 +112,7 @@ function weights(x, y, z, ny) {
   const rock = Math.max(smooth(c.rockAt, .46, ny + n2 * .16), c.bare); w[4] = rock * 1.6; for (let i = 0; i < 4; i++) w[i] *= 1 - rock;
   const snow = c.snow * smooth(.62, .8, ny) * Math.max(smooth(1.0, 3.2, ad), c.snowPath || 0); w[7] = snow * 1.5; for (let i = 0; i < 5; i++) w[i] *= 1 - snow * .9;
   const core = smooth(1.25 + rd * 1.5, .75 + rd * 1.3, ad + n2 * .45) * c.path; for (let i = 0; i < 8; i++) w[i] *= 1 - core; w[5] += core * (1 - vill); w[6] += core * vill;
-  for (const p of pads) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) + Math.abs(dz) > 20) continue; const c = Math.cos(p.rot), s = Math.sin(p.rot), k = smooth(1.6, .4, Math.max(Math.abs(dx * c - dz * s) - p.w / 2, Math.abs(dx * s + dz * c) - p.l / 2)) * (vill > .3 || p.paved ? 1 : .0); for (let i = 0; i < 8; i++) w[i] *= 1 - k; w[6] += k; }
+  for (const p of padsBy(z)) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) + Math.abs(dz) > 20) continue; const c = Math.cos(p.rot), s = Math.sin(p.rot), k = smooth(1.6, .4, Math.max(Math.abs(dx * c - dz * s) - p.w / 2, Math.abs(dx * s + dz * c) - p.l / 2)) * (vill > .3 || p.paved ? 1 : .0); for (let i = 0; i < 8; i++) w[i] *= 1 - k; w[6] += k; }
   return w;
 }
 export function groundChunk(t0, mat) {

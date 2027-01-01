@@ -1,0 +1,63 @@
+// A plain page for every trek, for readers and search engines that run no scripts: what one walks past in the game, the
+// real facts with their sources, and pictures from the game. vite.config.js writes them when building and serves them
+// while developing. Runs in Node only.
+import {treks} from './treks.js'
+import {facts,factCard} from './facts.js'
+
+// Title and words of each page; its address stands in treks.js. The words describe the walk in the game; real numbers stand on the fact card.
+export const words={
+ south:{title:'Annapurna Base Camp from Jhinu',lead:'Cross the long hanging bridge to Jhinu Danda, climb the stone staircase to Chhomrong and follow the valley up into the Annapurna Sanctuary.',
+  text:['The walk begins at the jeep stop below Jhinu. After the bridge the path rises in stone steps between terraces, lodges and walls. In Chhomrong the big mountains stand at the end of the valley for the first time.','Then it goes down to the Chhomrong Khola, up again through bamboo and wet forest, past waterfalls and the Baraha shrine, and under a rock overhang. At Machhapuchhre Base Camp the trees are gone. The last steps lead to Annapurna Base Camp, in a ring of snow mountains.'],see:['The stone houses of Chhomrong','Steps below the Baraha shrine']},
+ classic:{title:'Annapurna Base Camp, the full route',lead:'The longest walk in the game: almost 25 km along the mapped path, from New Bridge by Jhinu, Chhomrong and the valley of the Modi Khola.',
+  text:['This trek follows the path of OpenStreetMap at its real length, so there is time for everything: the long bridge over the gorge, tea houses, flower gardens, mule trains and the forest between Bamboo and Dovan.','Above Himalaya and Deurali the valley gets narrow and the trees stay behind. Between Machhapuchhre and the walls of Hiunchuli you reach first one base camp and then, beside the old glacier, the other.'],see:['Smoke over the stone houses near Chhomrong','The last hills before base camp']},
+ north:{title:'North Annapurna Base Camp',lead:'The quiet side of Annapurna: a dam bridge, a forest climb, the Phutphute Waterfall and Panchakunda Lake.',
+  text:['From Humkhola the path crosses the dam and climbs through the forest. Just before a bridge full of prayer flags, steps on the right lead down to the beach at the foot of Phutphute Waterfall.','After Sandikharka and Gupha Phant the land opens. Stones, dry grass and snow patches lead past the clear water of Panchakunda Lake to the base camp under the north face of Annapurna.'],see:['The bridge near Phutphute Waterfall','Snow before North Annapurna Base Camp']},
+ tilicho:{title:'Tilicho Lake from Khangsar',lead:'From the stupas of Khangsar past Tare Gumba, over a cliff path and a landslide slope, to the blue lake under Tilicho Peak.',
+  text:['The first part is a village walk: prayer wheels, white stupas and the monastery of Tare Gumba. After Shree Kharka a bridge with flags leads to the cliff path, where a railing stands between you and the valley.','Then comes the landslide area, where you keep moving, and Tilicho Base Camp, where you should rest. The climb ends on a plateau of snow, and there, in a ring of ice and rock, lies the lake.'],see:['Stupas and signs at Khangsar','The cliff path with its railing']},
+ ebc:{title:'Everest Base Camp from Lukla',lead:'The way of the climbers: Lukla, the Hillary Bridge, Namche Bazaar, Tengboche monastery and the tents on the Khumbu Glacier.',
+  text:['The walk starts in the main street of Lukla and follows the Dudh Koshi to the gate of the national park. The high Hillary Bridge leads to the climb to Namche Bazaar, with its rows of houses on the slope.','Past Tengboche monastery the forest ends. Pangboche, Dingboche and the memorial stones at Thukla follow, then Lobuche and Gorak Shep. The last part runs beside the ice of the Khumbu Glacier to the yellow tents of base camp.'],see:['Chorten and houses at Namche Bazaar','Tents and ice at Everest Base Camp']},
+ mardi:{title:'Mardi Himal Base Camp',lead:'A ridge walk, often above the clouds, with Machhapuchhre straight ahead.',
+  text:['From Australian Camp the path climbs through rhododendron forest to Forest Camp and Low Camp. At Badal Danda the trees end, and on many days the clouds lie below you on both sides.','From High Camp on you walk on the crest itself. Keep to the middle: both sides are steep. The base camp lies under Mardi Himal, with Machhapuchhre behind it.'],see:['Flags at Badal Danda, above the clouds','Mardi Himal Base Camp']},
+ manaslu:{title:'Manaslu Circuit to Larke Pass',lead:'Up the gorge of the Budhi Gandaki, through villages with mani walls, past Birendra Lake and over the snow to Larke Pass.',
+  text:['Jagat lies deep in the gorge. The path follows the river, crosses the bridge to Philim and climbs through the forest to Namrung, where the houses and the flags begin to look Tibetan.','Lho and Samagaun stand in front of Manaslu. A side valley hides Birendra Lake below its glacier. After Samdo and Dharamsala only snow, poles and flags are left, up to Larke Pass.'],see:['Samagaun, with flags over the street','Snow and flags at Larke Pass']},
+ phoksundo:{title:'Shey Phoksundo Lake from Dunai',lead:'Through a dry gorge to a great waterfall, the village of Ringmo and a lake of deep turquoise.',
+  text:['From Dunai the path follows the Suligad into Shey Phoksundo National Park, by Chhepka and Sanduwa. The climb above it ends at a viewpoint, and the great waterfall stands on the other side.','Ringmo is a village of stone houses and old chortens. Behind it lies the lake. The cliff path runs high over the water to the camp on the north shore: walk on the wall side.'],see:['The street of Ringmo','The path beside Shey Phoksundo Lake']},
+ langtang:{title:'Langtang Valley to Kyanjin Ri',lead:'A forest gorge that opens into a high valley of yaks, mani walls and glaciers, with a wide view at the end.',
+  text:['From Syabrubesi the path stays close to the Langtang Khola, in the shade of the forest, by Bamboo and Lama Hotel. At Ghoda Tabela the valley opens, and a waterfall comes down its wall.','Langtang village was built again after the earthquake of 2015. Mani walls lead on to Mundu and Kyanjin Gompa. The last climb goes to Kyanjin Ri, with Langtang Lirung and its glaciers in front of you.'],see:['Flags over the street of Langtang village','On the way up Kyanjin Ri']}
+}
+const clean=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')
+// The names and heights of the stops, from the trails themselves.
+async function stops(id){
+ if(id==='classic')return (await import('./game.js')).camps
+ return (await (await import('./kit-route.js')).kitRoute(id)).camps
+}
+const style=`*{box-sizing:border-box}body{margin:0;background:#111925;color:#e9eef3;font:400 17px/1.65 "Segoe UI",system-ui,sans-serif}a{color:#9fdcff}header{position:relative;min-height:min(62vh,520px);display:flex;flex-direction:column;justify-content:flex-end;padding:24px max(20px,calc(50% - 480px)) 30px;background:linear-gradient(#0b121e55,#0b121e22 40%,#111925),var(--view,none) center/cover}
+.home{position:absolute;top:18px;left:max(20px,calc(50% - 480px));font:italic 1000 22px Arial;color:#fff;text-decoration:none;text-shadow:0 2px 6px #000}.home em{color:#ffca36}h1{margin:0;font-size:clamp(30px,5vw,50px);line-height:1.12;text-shadow:0 2px 12px #000}header p{max-width:640px;margin:12px 0 18px;font-size:19px;text-shadow:0 1px 6px #000}
+.go{display:inline-block;align-self:flex-start;padding:13px 26px;border-radius:12px;background:#ffca36;color:#1b1503;font-weight:700;text-decoration:none}main{max-width:960px;margin:auto;padding:10px 20px 50px}h2{margin:38px 0 10px;font-size:26px}figure{margin:0}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:24px 0}img{display:block;width:100%;height:auto;border-radius:12px}figcaption{margin-top:6px;font-size:14px;color:#aebbc6}
+ol{columns:2 260px;padding-left:24px}ol b{font-weight:600}.facts{display:block;padding:18px 22px;border-radius:14px;background:#1a2434}.facts>b{font-size:19px}.facts small,.facts em{display:block;margin-top:8px;font-size:14.5px;color:#b9c6d1}.facts dl{margin:12px 0 0}.facts dt{margin-top:10px;font-weight:700;color:#ffca36}.facts dd{margin:0}.facts ul{margin:0;padding-left:20px}
+.treks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;padding:0;list-style:none}.treks a{display:block;color:#fff;font-weight:600;text-decoration:none}@media(max-width:560px){.treks{grid-template-columns:1fr 1fr;gap:12px;font-size:15px}}.treks img{aspect-ratio:16/10;object-fit:cover;margin-bottom:6px}footer{padding:24px 20px 60px;text-align:center;font-size:14px;color:#aebbc6}`
+const page=({site,path,title,text,image,body,view,facts})=>`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${clean(title)}</title><meta name="description" content="${clean(text)}"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="theme-color" content="#111925">
+<link rel="canonical" href="${site}${path}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icons/icon-180.png">
+<meta property="og:type" content="article"><meta property="og:site_name" content="TrekQuest"><meta property="og:title" content="${clean(title)}"><meta property="og:description" content="${clean(text)}"><meta property="og:url" content="${site}${path}"><meta property="og:image" content="${site}${image}"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify(facts).replace(/</g,'\\u003c')}</script><style>${style}</style></head>
+<body><header style="--view:url(${view})"><a class="home" href="/">Trek<em>Quest</em></a>${body[0]}</header><main>${body[1]}</main>
+<footer>Pictures are from the game. Maps © OpenStreetMap contributors, heights from Copernicus. <a href="/credits.txt">All credits</a></footer></body></html>
+`
+const crumbs=(site,...list)=>({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:list.map(([name,path],i)=>({'@type':'ListItem',position:i+1,name,item:site+path}))})
+const others=id=>'<ul class="treks">'+Object.keys(treks).filter(t=>t!==id).map(t=>`<li><a href="/treks/${treks[t].page}/"><img alt="" loading="lazy" width="480" height="300" src="/trail/images/small/${t}.webp">${clean(words[t].title)}</a></li>`).join('')+'</ul>'
+export const paths=['/','/treks/',...Object.keys(treks).map(id=>`/treks/${treks[id].page}/`)]
+// path -> the finished page, or nothing when there is none.
+export async function write(path,site=''){
+ if(path==='/treks/')return page({site,path,title:'Nine treks of Nepal to walk in your browser | TrekQuest',text:'All treks of TrekQuest, the free 3D trekking game of Nepal: Annapurna, Everest, Manaslu, Langtang, Mardi Himal, Tilicho and Shey Phoksundo, each with real trek facts and permits.',image:'/social.jpg',view:'/trail/images/ebc.jpg',facts:crumbs(site,['TrekQuest','/'],['Treks','/treks/']),
+  body:['<h1>Nine treks of Nepal</h1><p>Walk them in 3D, free in your browser. Every page also has the facts for the real trek, with sources.</p><a class="go" href="/">Play now</a>',others()]})
+ const id=Object.keys(words).find(id=>path===`/treks/${treks[id].page}/`);if(!id)return
+ const w=words[id],f=facts[id],list=await stops(id)
+ return page({site,path,title:w.title+' trek: route, permits and a free 3D walk | TrekQuest',text:`${w.lead} Distance, days, height, best season and permits of the real trek, and a free 3D walk in your browser.`,image:`/trail/images/${id}.jpg`,view:`/trail/images/${id}.jpg`,
+  facts:crumbs(site,['TrekQuest','/'],['Treks','/treks/'],[w.title,path]),
+  body:[`<h1>${clean(w.title)}</h1><p>${clean(w.lead)}</p><a class="go" href="/?trail=${id}">Walk this trek in 3D</a>`,
+   w.text.map(t=>`<p>${clean(t)}</p>`).join('')+'<div class="two">'+w.see.map((s,i)=>`<figure><img alt="${clean(s)}" loading="lazy" width="1120" height="630" src="/trail/images/walk/${id}-${i+1}.webp"><figcaption>${clean(s)}</figcaption></figure>`).join('')+'</div>'+
+   `<h2>Stops in the game</h2><ol>${list.map(c=>`<li><b>${clean(c.name)}</b>, about ${Math.round(c.h/10)*10} m</li>`).join('')}</ol><p>The walk in the game is ${id==='classic'?'the full mapped path; its heights':'shortened; the heights'} are approximate.</p><h2>Facts for the real trek</h2>${factCard(id)}<h2>Other treks</h2>${others(id)}`]})
+}
+export const sitemap=site=>'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+paths.map(p=>`<url><loc>${site}${p}</loc></url>`).join('\n')+'\n</urlset>\n'

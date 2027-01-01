@@ -73,7 +73,7 @@ export function weights(x,y,s,ny,at,routeY,d){
  return w
 }
 
-const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Could not load '+src));i.src=src})
+const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Could not load '+src));i.src=T.DefaultLoadingManager.resolveURL(src)})
 async function layerArray(suffix,px,flat,colour){
  const c=document.createElement('canvas');c.width=c.height=px
  const g=c.getContext('2d',{willReadFrequently:true}),data=new Uint8Array(px*px*4*layers.length)

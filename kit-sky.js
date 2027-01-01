@@ -18,12 +18,12 @@ T.ShaderChunk.fog_fragment=`#ifdef USE_FOG
 #endif`
 
 const looks={
- morning:{el:33,az:118,sun:'#ffe3bd',power:3.7,top:'#2f6cbb',low:'#bcd5ea',fog:'#a9c3dc',env:1.05,cloud:.35,exposure:1},
- midday:{el:62,az:165,sun:'#fff6e8',power:4,top:'#2a68bd',low:'#b9d4ee',fog:'#abc6e0',env:1.1,cloud:.45,exposure:.95},
- evening:{el:11,az:248,sun:'#ffb87c',power:4,top:'#2c61a0',low:'#f2b184',fog:'#b09db0',env:.95,cloud:.33,exposure:1.1,glow:1},
+ morning:{el:33,az:118,sun:'#ffe3bd',power:3.75,top:'#225fb6',low:'#b2cfea',fog:'#a9c3dc',env:1.22,cloud:.35,exposure:1},
+ midday:{el:62,az:165,sun:'#fff6e8',power:4,top:'#1d59b4',low:'#accbec',fog:'#abc6e0',env:1.22,cloud:.45,exposure:.95},
+ evening:{el:11,az:248,sun:'#ffbf88',power:4.4,top:'#28599c',low:'#f2b58a',fog:'#b8a5aa',env:1.15,cloud:.33,exposure:1,glow:1},
  cloud:{el:50,az:150,sun:'#e9eef2',power:.7,top:'#aab6bf',low:'#cfd6d9',fog:'#bdc6ca',env:1.5,cloud:1,exposure:1},
  // The kit has no night. Moonlight keeps the game's dark hours.
- night:{el:44,az:205,sun:'#a9bfe8',power:1.1,top:'#101f42',low:'#2b3f63',fog:'#22324f',env:2.6,cloud:.08,exposure:1,dark:1}
+ night:{el:44,az:205,sun:'#b4c8ee',power:1.3,top:'#0e1c3e',low:'#263a5e',fog:'#1e2d49',env:2.6,cloud:.08,exposure:1.3,dark:1}
 }
 const overcast=[0,.45,1,.3,1,1,1,1]
 export const sunDirection=new T.Vector3(0,1,0)
@@ -57,7 +57,7 @@ export function kitSky(scene,renderer,sun,{sunTurn=0,sunTurns={},deepSky=0}={},s
   float puff(vec2 p){vec2 w=texture(veil,p*.043+time*.0004).gb-.5;return texture(veil,p*.085+w*.35).r*.72+texture(veil,p*.34+w*.6-time*.0011).r*.28;}
   void main(){vec3 v=normalize(d);float y=max(v.y,0.);float s=max(dot(v,sunD),0.);
   // In the evening the gold lies low, deepest towards the sun, with rose above it and blue higher up.
-  vec3 rose=mix(low,vec3(.82,.60,.60),.5*glow);vec3 c=mix(mix(low,rose,glow*smoothstep(.0,.16,y)*(1.-.6*pow(s,3.))),top,1.-exp(-y*(3.4+glow*(3.2-2.6*pow(s,4.)))));
+  vec3 rose=mix(low,vec3(.82,.60,.60),.5*glow);vec3 c=mix(mix(low,rose,glow*smoothstep(.0,.16,y)*(1.-.6*pow(s,3.))),top,1.-exp(-y*(4.7+glow*(3.2-2.6*pow(s,4.)))));
   // Haze glows round the sun; the far horizon lies in deeper air.
   c+=sunC*(pow(s,6.)*.10+pow(s,60.)*.22+pow(s,900.)*.9)*(1.-dark*.75);
   if(bake<.5&&dark<.99)c+=sunC*smoothstep(.99955,.9998,s)*12.*(1.-cloud*.8)*(1.-dark);
@@ -84,6 +84,8 @@ export function kitSky(scene,renderer,sun,{sunTurn=0,sunTurns={},deepSky=0}={},s
     float deep=exp(-.05/max(v.y,.004));c=mix(c,mix(low*1.02,cc,deep),q.a*mix(.35,.98,deep));
    }}
   if(v.y<0.)c=mix(low,vec3(.34,.33,.25)*dot(low,vec3(.5)),smoothstep(0.,-.25,v.y));
+  // The sky lights the shade, but eyes get used to its blue.
+  if(bake>.5)c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.66-.2*glow);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

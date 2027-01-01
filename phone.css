@@ -7,43 +7,46 @@ html.turned body{position:fixed;left:0;top:0;width:var(--w);height:var(--h);tran
 
 @media(pointer:coarse){html,body{overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}html:not(.turned) body{position:fixed;inset:0}}
 #touch{display:none}
+/* Room for the host's own line at the bottom edge. */
+body.touching{--low:calc(var(--u)*42)}
 body.touching #touch{display:block}
 body.touching :is(footer,.logo){display:none}
 
 /* Walking */
+#touch .zone.right{left:auto;right:0}
 #touch .zone{position:absolute;left:0;bottom:0;width:38%;height:72%;z-index:1;touch-action:none}
-#touch .stick{position:absolute;left:calc(var(--sl) + var(--u)*24);bottom:calc(var(--sb) + var(--u)*20);width:calc(var(--u)*118);height:calc(var(--u)*118);border-radius:50%;background:radial-gradient(circle,#0b16261f 40%,#0b162666);border:1.5px solid #ffffff4d;touch-action:none;z-index:2;opacity:.8}
+#touch .stick{position:absolute;left:calc(var(--sl) + var(--u)*24);bottom:calc(var(--sb) + var(--low));width:calc(var(--u)*128);height:calc(var(--u)*128);border-radius:50%;background:radial-gradient(circle,#0b16261f 40%,#0b162666);border:1.5px solid #ffffff4d;touch-action:none;z-index:2;opacity:.8}
 #touch .stick.far{border-color:var(--gold);box-shadow:0 0 calc(var(--u)*14) #ffca3666}
-#touch .stick i{position:absolute;left:50%;top:50%;width:calc(var(--u)*50);height:calc(var(--u)*50);margin:calc(var(--u)*-25);border-radius:50%;background:#ffffffb0;box-shadow:0 2px 8px #0007;pointer-events:none}
+#touch .stick i{position:absolute;left:50%;top:50%;width:calc(var(--u)*54);height:calc(var(--u)*54);margin:calc(var(--u)*-27);border-radius:50%;background:#ffffffb0;box-shadow:0 2px 8px #0007;pointer-events:none}
 
 /* Round the right thumb */
-#touch .keys{position:absolute;right:calc(var(--sr) + var(--u)*16);bottom:calc(var(--sb) + var(--u)*16);width:calc(var(--u)*176);height:calc(var(--u)*176);z-index:2;pointer-events:none}
-#touch button{position:absolute;margin:0;padding:0;display:grid;place-items:center;place-content:center;gap:0;width:calc(var(--u)*50);height:calc(var(--u)*50);border-radius:50%;background:#0b1626a6;color:#fff;border:1px solid #ffffff4d;font:600 calc(var(--u)*9.5)/1 "Segoe UI",system-ui,sans-serif;touch-action:manipulation;pointer-events:auto;text-shadow:0 1px 2px #000}
+#touch .keys{position:absolute;right:calc(var(--sr) + var(--u)*16);bottom:calc(var(--sb) + var(--low));width:calc(var(--u)*204);height:calc(var(--u)*180);z-index:2;pointer-events:none}
+#touch button{position:absolute;margin:0;padding:0;display:grid;place-items:center;place-content:center;gap:0;width:calc(var(--u)*56);height:calc(var(--u)*56);border-radius:50%;background:#0b1626a6;color:#fff;border:1px solid #ffffff4d;font:600 calc(var(--u)*10)/1 "Segoe UI",system-ui,sans-serif;touch-action:manipulation;pointer-events:auto;text-shadow:0 1px 2px #000}
 #touch button:active{background:#ffffff40}
-#touch svg{width:calc(var(--u)*22);height:calc(var(--u)*22);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#touch svg{width:calc(var(--u)*25);height:calc(var(--u)*25);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #touch button[aria-pressed=true],#touch button[aria-expanded=true]{background:var(--gold);color:#162023;text-shadow:none}
-#touch .keys [data-run]{right:0;bottom:0;width:calc(var(--u)*68);height:calc(var(--u)*68)}
-#touch .keys [data-run] svg{width:calc(var(--u)*30);height:calc(var(--u)*30)}
-#touch .keys [data-key=KeyB]{right:calc(var(--u)*78);bottom:0}
-#touch .keys [data-key=KeyL]{right:calc(var(--u)*64);bottom:calc(var(--u)*58)}
-#touch .keys [data-key=KeyP]{right:calc(var(--u)*4);bottom:calc(var(--u)*80)}
-#touch .keys [data-more]{right:calc(var(--u)*134);bottom:0;width:calc(var(--u)*42);height:calc(var(--u)*42)}
+#touch .keys [data-run]{right:0;bottom:0;width:calc(var(--u)*76);height:calc(var(--u)*76)}
+#touch .keys [data-run] svg{width:calc(var(--u)*34);height:calc(var(--u)*34)}
+#touch .keys [data-key=KeyB]{right:calc(var(--u)*87);bottom:0}
+#touch .keys [data-key=KeyL]{right:calc(var(--u)*72);bottom:calc(var(--u)*65)}
+#touch .keys [data-key=KeyO]{right:calc(var(--u)*4);bottom:calc(var(--u)*90)}
+#touch .keys [data-more]{right:calc(var(--u)*150);bottom:0;width:calc(var(--u)*48);height:calc(var(--u)*48)}
 #touch .keys [data-more] svg{stroke-width:3.4}#touch .keys [data-more] span{display:none}
-#touch .keys [data-key=KeyE]{right:calc(var(--u)*120);bottom:calc(var(--u)*56);width:auto;height:calc(var(--u)*38);border-radius:calc(var(--u)*19);padding:0 calc(var(--u)*13) 0 calc(var(--u)*8);display:flex;align-items:center;gap:calc(var(--u)*5);background:var(--gold);color:#162023;text-shadow:none;font-size:calc(var(--u)*13)}
+#touch .keys [data-key=KeyE]{right:calc(var(--u)*134);bottom:calc(var(--u)*64);width:auto;height:calc(var(--u)*44);border-radius:calc(var(--u)*22);padding:0 calc(var(--u)*13) 0 calc(var(--u)*8);display:flex;align-items:center;gap:calc(var(--u)*5);background:var(--gold);color:#162023;text-shadow:none;font-size:calc(var(--u)*13)}
 #touch .keys [hidden]{display:none}
-#touch .pause{left:calc(var(--sl) + var(--u)*14);top:calc(var(--st) + var(--u)*12);width:calc(var(--u)*38);height:calc(var(--u)*38);z-index:2}
+#touch .pause{left:calc(var(--sl) + var(--u)*14);top:calc(var(--st) + var(--u)*12);width:calc(var(--u)*44);height:calc(var(--u)*44);z-index:2}
 
 /* Everything else, one tap away */
-#touch .drawer{position:absolute;right:calc(var(--sr) + var(--u)*16);bottom:calc(var(--sb) + var(--u)*76);z-index:4;display:grid;grid-template-columns:repeat(4,calc(var(--u)*62));gap:calc(var(--u)*6);padding:calc(var(--u)*10);border-radius:calc(var(--u)*16);background:#0a1220e8;border:1px solid #ffffff2e;box-shadow:0 8px 30px #0009}
+#touch .drawer{position:absolute;right:calc(var(--sr) + var(--u)*16);bottom:calc(var(--sb) + var(--low) + var(--u)*60);z-index:4;display:grid;grid-template-columns:repeat(5,calc(var(--u)*62));gap:calc(var(--u)*6);padding:calc(var(--u)*10);border-radius:calc(var(--u)*16);background:#0a1220e8;border:1px solid #ffffff2e;box-shadow:0 8px 30px #0009}
 #touch .drawer button{position:static;width:auto;height:calc(var(--u)*52);border-radius:calc(var(--u)*10);background:#ffffff14;border-color:transparent;gap:calc(var(--u)*4);font-size:calc(var(--u)*10.5)}
 
 /* Top left: where to go and how the walker feels. Top right: map, sky, height. */
-body.touching header{left:calc(var(--sl) + var(--u)*60);right:auto;top:calc(var(--st) + var(--u)*10);padding:0;background:none;font-size:calc(var(--u)*11);max-width:34%}
+body.touching header{left:calc(var(--sl) + var(--u)*68);right:auto;top:calc(var(--st) + var(--u)*10);padding:0;background:none;font-size:calc(var(--u)*11);max-width:34%}
 body.touching header b{display:none}
 body.touching h2{font-size:calc(var(--u)*13);margin:0 0 calc(var(--u)*2);white-space:nowrap}
 body.touching #objective{white-space:nowrap;opacity:.92}
 body.touching #trail{height:calc(var(--u)*3);margin-top:calc(var(--u)*4);width:calc(var(--u)*150)}
-body.touching aside{left:calc(var(--sl) + var(--u)*14);top:calc(var(--st) + var(--u)*60);bottom:auto;opacity:.88}
+body.touching aside{left:calc(var(--sl) + var(--u)*14);top:calc(var(--st) + var(--u)*66);bottom:auto;opacity:.88}
 body.touching #stats{padding:calc(var(--u)*4) calc(var(--u)*8);background:#090e1880}
 body.touching #stats div{grid-template-columns:calc(var(--u)*15) 0 calc(var(--u)*46);line-height:calc(var(--u)*14);font-size:0}
 body.touching #stats i{font-size:calc(var(--u)*11)}
@@ -57,7 +60,7 @@ body.touching #status svg{width:calc(var(--u)*15);height:calc(var(--u)*15);verti
 body.touching #toast{top:calc(var(--st) + var(--u)*52);max-width:44%;font-size:calc(var(--u)*12);padding:calc(var(--u)*6) calc(var(--u)*12);background:#090e1899}
 
 /* Subtitles: small, low, between the hands. */
-body.touching #talk{left:calc(var(--sl) + var(--u)*158);right:calc(var(--sr) + var(--u)*206);bottom:calc(var(--sb) + var(--u)*10);transform:none;width:auto;max-width:none;margin:auto;padding:calc(var(--u)*3) calc(var(--u)*12) calc(var(--u)*5);background:#090e1880;border-bottom-width:1px;border-radius:calc(var(--u)*9)}
+body.touching #talk{left:calc(var(--sl) + var(--u)*168);right:calc(var(--sr) + var(--u)*222);bottom:calc(var(--sb) + var(--low));transform-origin:center;transform:none;width:auto;max-width:none;margin:auto;padding:calc(var(--u)*3) calc(var(--u)*12) calc(var(--u)*5);background:#090e1880;border-bottom-width:1px;border-radius:calc(var(--u)*9)}
 body.touching #talk b{display:inline;font-size:calc(var(--u)*9);margin-right:6px}body.touching #talk b:after{content:":"}
 body.touching #talk span{display:inline;font-size:calc(var(--u)*12.5);line-height:1.35}
 body.touching #talk i{font-size:calc(var(--u)*10.5);line-height:1.25}
@@ -77,8 +80,43 @@ body.touching article small{font-size:calc(var(--u)*10)}
 body.touching article button:not(.trek){font-size:calc(var(--u)*12.5);padding:calc(var(--u)*9) calc(var(--u)*13);margin:calc(var(--u)*5) calc(var(--u)*5) 0 0}
 body.touching article p svg{max-height:calc(var(--h)*.62)}
 body.touching article.grid{display:grid;width:min(calc(var(--u)*760),96%);gap:calc(var(--u)*8);grid-template-columns:repeat(3,1fr)}
-body.touching .grid button.trek{margin:0;padding:calc(var(--u)*7) calc(var(--u)*9);font-size:calc(var(--u)*11.5)}
-body.touching .grid .trek span{font-size:calc(var(--u)*9);line-height:1.25;margin-top:2px}
-body.touching .grid .trek :is(.where,.state){top:calc(var(--u)*6);left:calc(var(--u)*9);font-size:calc(var(--u)*8);margin:0}body.touching .grid .trek .state{left:auto;right:calc(var(--u)*6)}
-body.touching #photo{bottom:calc(var(--sb) + var(--u)*10);padding:calc(var(--u)*6) calc(var(--u)*12)}
+html.touch :is(.grid,.treks) button.trek{margin:0;padding:calc(var(--u)*7) calc(var(--u)*9);font-size:calc(var(--u)*11.5)}
+html.touch :is(.grid,.treks) .trek span{font-size:calc(var(--u)*9);line-height:1.25;margin-top:2px}
+html.touch :is(.grid,.treks) .trek :is(.where,.state){top:calc(var(--u)*6);left:calc(var(--u)*9);font-size:calc(var(--u)*8);margin:0}html.touch :is(.grid,.treks) .trek .state{left:auto;right:calc(var(--u)*6)}
+body.touching #photo{padding:calc(var(--u)*6) calc(var(--u)*9) calc(var(--u)*8)}
 body.shooting #touch{display:none}
+body.studio #touch :is(.keys,.pause,.drawer){display:none}
+body.touching #shots{bottom:auto;top:calc(var(--st) + var(--u)*10);padding:calc(var(--u)*6) calc(var(--u)*9) calc(var(--u)*8)}
+body.touching #shots p{font-size:calc(var(--u)*10.5);margin-bottom:calc(var(--u)*5)}body.touching #shots button{font-size:calc(var(--u)*12);padding:calc(var(--u)*10) calc(var(--u)*13)}
+body.touching.studio #sky{top:calc(var(--st) + var(--u)*84)}
+body.touching #lastShot{top:auto;bottom:calc(var(--sb) + var(--low));right:calc(var(--sr) + var(--u)*16)}
+body.arranging #touch .keys [hidden]{display:flex!important}
+body.touching #arrange{top:calc(var(--st) + var(--u)*122);transform:translate(-50%,-50%);max-width:40%;padding:calc(var(--u)*9) calc(var(--u)*12)}
+body.touching #arrange p{font-size:calc(var(--u)*11.5);margin-bottom:calc(var(--u)*7)}body.touching #arrange button{font-size:calc(var(--u)*12.5);min-width:calc(var(--u)*44);padding:calc(var(--u)*10) calc(var(--u)*12)}
+
+/* The start page */
+html.touch #cover{position:absolute;padding:0 calc(var(--sr) + var(--u)*28) calc(var(--sb) + var(--u)*46) calc(var(--sl) + var(--u)*28)}
+html.touch #cover .mark{top:calc(var(--st) + var(--u)*16);left:calc(var(--sl) + var(--u)*28);font-size:calc(var(--u)*20)}
+html.touch #cover h1{font-size:calc(var(--u)*32)}html.touch #cover p{font-size:calc(var(--u)*13)}
+html.touch #cover .ask button:not(.trek){font-size:calc(var(--u)*16);padding:calc(var(--u)*14) calc(var(--u)*26)}
+html.touch #cover.wall{justify-content:flex-start;padding-top:calc(var(--st) + var(--u)*50);touch-action:pan-y}html.touch.turned #cover.wall{touch-action:pan-x}
+html.touch #cover.wall h1{font-size:calc(var(--u)*20);margin:0 0 calc(var(--u)*8)}
+html.touch #cover .treks{grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(var(--u)*8);width:100%}
+
+/* Trek facts */
+html.touch .tile .real.real.real,html.touch #cover .ask .tile .real.real{right:calc(var(--u)*5);top:calc(var(--u)*5);padding:calc(var(--u)*6) calc(var(--u)*9);font-size:calc(var(--u)*9.5)}
+html.touch .tile .trek .state.state.state{top:auto;bottom:calc(var(--u)*6)}
+html.touch .facts{font-size:calc(var(--u)*12.5)}html.touch .facts b{font-size:calc(var(--u)*12.5)}html.touch .facts small{font-size:calc(var(--u)*10.5)}
+html.touch #cover.reading{justify-content:flex-start;padding-top:calc(var(--st) + var(--u)*50);touch-action:pan-y}html.touch.turned #cover.reading{touch-action:pan-x}
+html.touch #cover.reading h1{font-size:calc(var(--u)*20);margin:0 0 calc(var(--u)*8)}
+body.touching article.card{width:min(calc(var(--u)*720),94%)}
+body.touching #photo{bottom:auto;top:calc(var(--st) + var(--u)*10)}body.touching #photo button{font-size:calc(var(--u)*12);padding:calc(var(--u)*10) calc(var(--u)*13)}body.touching #photoStatus{font-size:calc(var(--u)*10.5);margin-bottom:calc(var(--u)*5)}
+/* The small card, between the goal on the left and the weather on the right. */
+body.touching #tip{top:calc(var(--st) + var(--u)*50);width:44%;min-width:0;max-width:calc(var(--u)*400);padding:calc(var(--u)*8) calc(var(--u)*12) calc(var(--u)*9);border-radius:calc(var(--u)*11)}
+body.touching #tip small{font-size:calc(var(--u)*9.5)}body.touching #tip b{margin:calc(var(--u)*1) 0 calc(var(--u)*2);font-size:calc(var(--u)*14)}
+body.touching #tip span{font-size:calc(var(--u)*12);line-height:1.38}body.touching #tip i{margin-top:calc(var(--u)*3);font-size:calc(var(--u)*11.5);line-height:1.35}
+body.touching #tip button{margin-top:calc(var(--u)*6);padding:calc(var(--u)*8) calc(var(--u)*18);border-radius:calc(var(--u)*8);font-size:calc(var(--u)*12.5)}body.touching #tip em{margin-top:calc(var(--u)*12);font-size:calc(var(--u)*10.5)}
+body.touching.noted #toast{top:calc(var(--under,20%) + var(--u)*6)}
+/* The lesson shows which button it means. */
+@keyframes here{50%{box-shadow:0 0 0 calc(var(--u)*7) #ffca3655;border-color:#ffca36}}
+body[data-lesson=walk] #touch .stick,body[data-lesson=run] #touch [data-run],body[data-lesson=more] #touch :is([data-more],.pause){animation:here 1.3s ease-in-out infinite}

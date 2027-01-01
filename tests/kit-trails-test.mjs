@@ -140,7 +140,7 @@ async function trek(id){
  const run=await page.evaluate(()=>{K.go(-1e4);return K.assistRun()});console.log(id,JSON.stringify(run))
  ok('assisted walk reaches the end',run.next===run.stops&&run.worst<.2)
  if(id==='north')ok('assist takes the waterfall detour and pauses',run.beach&&run.looked>7&&run.looked<12)
- let s=await get();ok('completion rewards once',s.text.includes('Trek complete')&&s.user.xp>0&&s.user.history.length===1&&s.user.clears[0]===0)
+ let s=await get();ok('completion rewards once',s.text.includes('Trek complete')&&s.user.xp>0&&s.user.history.length===1&&s.user.clears[0]===0);ok('and gives a stamp',/stamp in your trek passport/.test(s.text)&&Object.keys(s.user.stamps).length===1)
  await click('Explore base camp');await key('t');ok('weather toggles at the end',[0,6].includes((await get()).air.w))
  // Switch through the menu.
  await key('n');await click(/^New Bridge to/);await page.waitForURL(u=>!u.search,{timeout:20000})

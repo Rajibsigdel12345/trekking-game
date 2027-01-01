@@ -50,11 +50,14 @@ function rideHorse(m,hero,r,surface,onStep){
  hero.mount({seat,lean:.05+.12*trot+.3*run+bob.pitch*.8,sway:-r.lean*.2,look:.05+.2*run,turn:T.MathUtils.clamp(-r.turn*.2,-.45,.45),feet,hands,knees:.75,elbows:.24})
  m.rein(m.grips)
 }
-export async function transport(scene,surface){
- const asset=await new GLTFLoader().loadAsync('/trail-horse.glb')
+export function transport(scene,surface){
  const models=[]
+ // The horse is a big file: it is fetched when somebody thinks of riding, not before the trek can start.
+ let asset=null,coming=null
+ const fetch=()=>coming??=new GLTFLoader().loadAsync('/trail-horse.glb').then(a=>{asset=a}).catch(error=>{coming=null;throw error})
  // Place the ride under the trekker and seat them on it.
- return (index,hero,r,onStep)=>{
+ const place=(index,hero,r,onStep)=>{
+  if(index===1&&!asset){fetch().catch(error=>console.warn(error));index=0}
   if(index&&!models[index]){
    const model=index===1?horse(asset.scene):index===2?trailBike():motorcycle()
    model.root.userData.mover=true;scene.add(model.root);models[index]=model
@@ -68,4 +71,5 @@ export async function transport(scene,surface){
   else rideBike(m,hero,r,index,surface)
   return m
  }
+ return Object.assign(place,{fetch})
 }

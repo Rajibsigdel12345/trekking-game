@@ -10,7 +10,7 @@ const {smoothstep,lerp,clamp}=T.MathUtils
 export const rocks=['gneiss','slate','quartzite','granite']
 const layers=rocks.length+1,colours={value:null},reliefs={value:null}
 let current=0
-const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Could not load '+src));i.src=src})
+const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Could not load '+src));i.src=T.DefaultLoadingManager.resolveURL(src)})
 // The surfaces, at the size the graphics setting allows.
 export async function stoneSurfaces(px){
  px=Math.min(512,px);if(px===current)return

@@ -32,10 +32,10 @@ export function spell(text){
 export const length=text=>spell(text).reduce((n,s)=>n+s.length,0)
 
 // One singer for everyone: a buzzing throat, three formants and breath noise.
-export function murmur(ctx,noise,text,{female=false,pitch=1,rate=1,volume=1,pan=0}={}){
+export function murmur(ctx,noise,text,{female=false,pitch=1,rate=1,volume=1,pan=0}={},ears=ctx.destination){
  const t0=ctx.currentTime+.05,sounds=spell(text),body=female?1.16:1,base=(female?212:122)*pitch
  const out=ctx.createGain(),side=ctx.createStereoPanner(),soft=ctx.createBiquadFilter()
- out.gain.value=.5*volume;side.pan.value=pan;soft.type='lowpass';soft.frequency.value=4200;out.connect(soft).connect(side).connect(ctx.destination)
+ out.gain.value=.5*volume;side.pan.value=pan;soft.type='lowpass';soft.frequency.value=4200;out.connect(soft).connect(side).connect(ears)
  const throat=ctx.createOscillator(),wave=new Float32Array(26);for(let k=1;k<26;k++)wave[k]=Math.pow(k,-1.15)
  throat.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(26),wave))
  const shake=ctx.createOscillator(),depth=ctx.createGain();shake.frequency.value=5.1;depth.gain.value=base*.012;shake.connect(depth).connect(throat.frequency)
@@ -74,7 +74,8 @@ globalThis.speechSynthesis?.getVoices()
 
 // The talk that is going on: one line at a time, with a subtitle.
 // sing(text, voice) lets the game's own singer speak and returns how to hush it.
-export function stage(sing){
+// The browser's own voices do not pass through the game's sound: loud() tells them how loud the game is.
+export function stage(sing,loud=()=>1){
  const box=document.createElement('div');box.id='talk';box.hidden=true;box.setAttribute('aria-live','polite');document.body.append(box)
  let script=null,at=0,time=0,least=0,over=true,hush=()=>{},rank=-1,cast={},quiet=99,after=null,held=false
  function voice(text,who,volume,pan){
@@ -85,7 +86,7 @@ export function stage(sing){
    return length(text)/rate+.35
   }
   const u=new SpeechSynthesisUtterance(text);let heard=false
-  u.voice=found;u.lang=found.lang;u.rate=rate*.98;u.volume=volume
+  u.voice=found;u.lang=found.lang;u.rate=rate*.98;u.volume=volume*loud()
   // Only one kind of voice in this browser: lower or raise it for the others.
   u.pitch=Math.min(2,Math.max(.1,pitch*(women.test(found.name)===female?1:female?1.45:.62)))
   u.onstart=()=>{heard=true};u.onend=()=>{over=true}

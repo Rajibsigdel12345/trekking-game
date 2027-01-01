@@ -11,7 +11,7 @@ const pairs=[['friends','Suman','Maya',1.3],['porters','Bishnu','Pemba',1.15],['
 // world: {surface,settle,spot,nearest,scale,length,sites:[{at,topic}],trek,others,tread(foot,person,far),cue}
 export function trekkers(scene,hero,world){
  const {spot,nearest,scale,begin:origin,length,surface}=world,goal=words.goals[world.trek]
- const talk=stage((text,voice)=>world.cue('speak',{text,...voice}))
+ const talk=stage((text,voice)=>world.cue('speak',{text,...voice}),world.loud)
  const you={name:'You',color:'#ffca36',voice:{pitch:1,rate:1},head:()=>hero.eyes.getWorldPosition(new T.Vector3())}
  const parties=pairs.map(([kind,a,b,pace],i)=>({kind,pace,i,at:0,way:1,on:false,wait:0,mode:'walk',since:0,met:-1e9,told:0,here:Infinity,members:[a,b].map(n=>person(scene,hero,n))}))
  for(const q of parties)for(const m of q.members){m.party=q;world.others.push(m.body)}

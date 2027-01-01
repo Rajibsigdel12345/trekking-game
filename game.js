@@ -1,3 +1,4 @@
+import {choice} from './choice.js'
 import {routes,read} from './campaign.js'
 import * as classic from './geography.js'
 import {treks} from './treks.js'
@@ -5,9 +6,7 @@ export {clamp,bearing} from './geography.js'
 export const user=read(globalThis.localStorage)
 
 export {treks}
-const known=id=>typeof id==='string'&&Object.hasOwn(treks,id)
-const asked=globalThis.location&&new URLSearchParams(location.search).get('trail')
-export const trek=known(asked)?asked:known(user.trek)?user.trek:'classic'
+export const trek=choice.id??'classic'
 export const kit=trek==='classic'?null:await (await import('./kit-route.js')).kitRoute(trek)
 export const {point,trail,aim,coordinates,scale,nearest,camps}=kit??classic
 export const route=kit?.route??routes[0]

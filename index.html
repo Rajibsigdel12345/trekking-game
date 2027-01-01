@@ -29,19 +29,22 @@
 <body>
 <div id="cover"><div class="mark"><svg viewBox="0 0 160 38" aria-hidden="true"><path fill="white" d="M0 36 47 10 57 16 80 0 106 21 122 12 160 36 120 20 124 28 99 25 80 8 88 23 77 19 58 34 66 20 50 25 46 17Z"/></svg>Trek<em>Quest</em></div>
 <h1>Trek the Himalaya of Nepal</h1><p role="status">Packing the bags</p><progress max="1" value=".06" aria-label="Loading"></progress></div>
-<script>try{var t=new URLSearchParams(location.search).get('trail')||(JSON.parse(localStorage.getItem('trek'))||{}).trek||'classic';if(/^[a-z]+$/.test(t))document.getElementById('cover').style.setProperty('--view','url(/trail/images/'+t+'.jpg)')}catch(e){}</script>
-<noscript><h1>TrekQuest: trek the Himalaya of Nepal in 3D</h1><p>TrekQuest is a trekking game that runs in your browser. It needs JavaScript and WebGL.</p></noscript>
+<script>try{var t=new URLSearchParams(location.search).get('trail')||(JSON.parse(localStorage.getItem('trek'))||{}).trek;if(t&&/^[a-z]+$/.test(t))document.getElementById('cover').style.setProperty('--view','url(/trail/images/'+t+'.jpg)')}catch(e){}</script>
+<noscript><h1>TrekQuest: trek the Himalaya of Nepal in 3D</h1><p>TrekQuest is a trekking game that runs in your browser. It needs JavaScript and WebGL.</p><p><a href="/treks/">Read about the nine treks</a></p></noscript>
 <div class="logo"><svg viewBox="0 0 160 38"><path fill="white" d="M0 36 47 10 57 16 80 0 106 21 122 12 160 36 120 20 124 28 99 25 80 8 88 23 77 19 58 34 66 20 50 25 46 17Z"/></svg>Trek<em>Quest</em></div>
 <header><b>◇ &nbsp; Main quest</b><h2 id="title"></h2><span id="objective"></span><progress id="trail"></progress></header>
 <section><canvas width="280" height="280" id="radar"></canvas><strong>N</strong></section>
 <aside><div id="stats"></div><div id="level"></div><progress id="xp"></progress></aside>
 <div class="alt"><span id="status"></span> &nbsp; ▲ <strong id="height"></strong></div>
-<footer><kbd>G</kbd> Peaks <kbd>B</kbd> Ride <kbd>P</kbd> Selfie <kbd>V</kbd> <span id="viewMode">First person</span> <kbd>I</kbd> Inventory <kbd>M</kbd> Map <kbd>F</kbd> Assist <kbd>Shift</kbd> Sprint <kbd>Esc</kbd> Menu</footer>
+<footer><kbd>G</kbd> Peaks <kbd>B</kbd> Ride <kbd>P</kbd> Selfie <kbd>V</kbd> <span id="viewMode">First person</span> <kbd>I</kbd> Bag <kbd>M</kbd> Map <kbd>Esc</kbd> Menu</footer>
 <div id="photo" hidden>
  <div id="photoStatus" role="status"></div>
  <button id="capture">Take selfie (Space)</button>
+ <button data-tall aria-pressed="false">Tall 9:16</button>
+ <button data-name aria-pressed="true">Trek name</button>
+ <button data-share hidden>Share</button>
  <button id="exitPhoto">Exit (Esc)</button>
 </div>
 <div id="toast" hidden></div><main hidden><article></article></main>
-<script type="module" src="/main.js"></script></body></html>
+<script type="module" src="/start.js"></script></body></html>
 

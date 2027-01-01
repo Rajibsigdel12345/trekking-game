@@ -9,7 +9,8 @@ async function open(query,{phone,save}={}){
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message))
  await page.route('**/main.js*',async r=>{const response=await r.fetch();await r.fulfill({response,body:await response.text()+`
 window.O={state:()=>({now:performance.now(),on:film.on,shot:film.shot,landing:film.landing,cam:camera.position.toArray(),turn:camera.quaternion.toArray(),fov:camera.fov,near:camera.near,x:p.x,s:p.s,panel:!panel.hidden,hud:getComputedStyle(document.querySelector('header')).display!=='none',words:document.querySelector('#film .words').innerText,veil:+document.querySelector('#film .veil').style.opacity,box:!document.querySelector('#film').hidden,cover:!!document.querySelector('#cover')})}`})})
- await page.goto(url+query,{timeout:90000});await page.waitForFunction(()=>window.O,null,{timeout:90000})
+ await page.goto(url+query,{timeout:90000});if(phone)await page.tap('#cover .go') // phones begin with a touch, for the full screen
+ await page.waitForFunction(()=>window.O,null,{timeout:90000})
  return {page,context,errors,state:()=>page.evaluate(()=>O.state())}
 }
 const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])

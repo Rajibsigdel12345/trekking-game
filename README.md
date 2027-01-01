@@ -24,7 +24,7 @@ The [vlog preview](https://www.youtube.com/watch?v=Omdf4okU8Ec) and Nepal 8th Wo
 
 Nine treks share the character, rides, survival, shop and XP. Press N or use the pause menu to choose; each keeps its own progress. treks.js lists them. Adding ?trail= and a name to the address opens one directly: classic, south, north, tilicho, ebc (Lukla to Everest Base Camp), mardi (Mardi Himal), manaslu (Jagat to Larke Pass), phoksundo (Dunai to Shey Phoksundo Lake) or langtang (Syabrubesi to Kyanjin Ri). Adding ?play starts on the ground without the opening flight; the tests do this.
 
-The Jhinu (south), Humkhola (north) and Khangsar to Tilicho Lake (tilicho) treks run the trail kit's own code, kept unchanged in kit/ except for one line at the end of kit/terrain.js, addTrail, through which the game adds treks of its own. kit-route.js presents a kit trail as a game route and kit-scene.js supplies its ground, walls and walking limits. On the north trek, stone steps on the right just before the flag bridge lead down to the beach at Phutphute Waterfall. node tests/kit-trails-test.mjs walks all three trails, including those steps in both directions.
+The Jhinu (south), Humkhola (north) and Khangsar to Tilicho Lake (tilicho) treks run the trail kit's own code, kept unchanged in kit/ except for the address of its pictures (pictures.js) and one line at the end of kit/terrain.js, addTrail, through which the game adds treks of its own. kit-route.js presents a kit trail as a game route and kit-scene.js supplies its ground, walls and walking limits. On the north trek, stone steps on the right just before the flag bridge lead down to the beach at Phutphute Waterfall. node tests/kit-trails-test.mjs walks all three trails, including those steps in both directions.
 
 The kit's drawn mountains round these three treks are replaced by the real ones: Annapurna South, Machhapuchhre and the sanctuary, the north face of Annapurna I, Tilicho Peak and the Great Barrier (trails/real.js, entries "...-real" in trails/land.json). Path, villages, bridges and the ground beside the path stay the kit's. To see the kit's own mountains again, take the trek out of the list in trails/real.js.
 
@@ -42,19 +42,57 @@ villagers.js puts three people into the village one is near to: Didi, who keeps 
 
 A further trek needs a line in treks.js, a box in build-treks.py, a file in trails/ and a picture public/trail/images/<name>.jpg.
 
+## Starting and loading
+
+start.js runs first. It knows only the list of treks and the screen: on the first visit it shows the nine treks, on a phone it asks for one touch (browsers fill the screen only right after one), and then it loads main.js for the one trek that was chosen. kit-needs.js works out which models that trek uses; the others are never loaded. The horse comes when it is needed.
+
+The pictures of stone, ground and leaves are used as AVIF from public/pics: small for phones and Low, full for the others (pictures.js). After changing a picture in public/trail/textures, public/pbr or public/land, or a trek picture in public/trail/images, run python build-pictures.py. Browsers without AVIF get the originals.
+
+graphics.js asks the browser to build the shaders as soon as light and sky are set (draw.early), and hands textures to the graphics card while it waits. public/_headers tells Netlify how long browsers may keep the files.
+
+## Photo mode and a clear view
+
+O, or Photo on a phone, stops the world, takes every panel away and lets the camera move by itself (freecam.js): drag to look, W A S D or the stick to move, Q and E down and up, the wheel or two fingers for the lens. Space or Take photo saves a PNG of about four million points, gathered over several frames. Weather, time and the trekker can be changed or hidden there. P is the selfie. U hides and shows the panels while walking. Selfies and photos are made by darkroom.js: Tall 9:16 gives 1080 x 1920 for reels, Trek name writes the trek and trekkinggame.com on the picture, and Share opens the phone's own share sheet where the browser can share files (only on https addresses).
+
+## Moving the buttons
+
+Move the buttons (on a computer: Move the panels) in the menu, in the settings or behind the three dots unlocks them: drag one to a new place, touch it and press - or +, then Lock. arrange.js keeps the places as shares of the screen, for phones and computers separately, in the saved game. --low in hud.css and phone.css is the room under everything at the bottom edge, where a host may show a line of its own.
+
+## Colours
+
+The grading is one formula for all presets, CustomToneMapping in graphics.js; the light of every time of day is in looks at the top of kit-sky.js.
+
 ## Opening flight
 
 opening.js flies over the best places of the trek, shows its name and lands behind the trekker. The points of every flight are in films at the top, as metres along the path, to the side and above the ground. Any key or tap skips it. On a trek already begun only the landing plays. It can be turned off in the settings, and stays off when the system asks for less motion.
 
 ## On a phone
 
-screen.js asks for the whole screen and landscape at the first touch; where the browser refuses (Safari on iPhone) the game turns itself on its side. touch.js has one free stick for the left thumb, a few round buttons on the right and a menu behind three dots; phone.css lays them out and keeps the subtitles between them. manifest.webmanifest lets people put the game on their home screen.
+screen.js asks for the whole screen and landscape at the first touch; where the browser refuses (Safari on iPhone) the game turns itself on its side. touch.js has one free stick for the left thumb, a few round buttons on the right and a menu behind three dots; phone.css lays them out and keeps the subtitles between them. manifest.webmanifest lets people put the game on their home screen. Chrome makes no click for a touch that follows a swipe, or while another finger is down. screen.js therefore presses the button itself when no click comes within 90 ms, and never twice.
 
 To play on a phone in the same Wi-Fi, run npm run dev -- --port 5174 --host and open the address printed after Network on the phone. Such an address is plain http, so browsers withhold a few functions there (crypto.randomUUID, the wake lock); the game does without them.
 
 ## Name, pictures and search engines
 
 index.html supplies the shared SEO metadata and VideoGame structured data. seo.js updates the browser title and descriptions when a trek loads. The canonical URL and sitemap point to the landing page. Set SITE_URL to the production origin when building outside Netlify. On Netlify the build also accepts its URL variable.
+
+pages.js writes a plain page for every trek (/treks/ and /treks/<name>/, names in treks.js): what one walks past, the stops, the real facts and two pictures from the game in public/trail/images/walk. The build writes them together with robots.txt and sitemap.xml; npm run dev serves them on the spot. On Netlify the address of the site comes from its own variable URL, so nothing has to be set. Anywhere else set SITE_URL.
+
+## Real trek facts
+
+facts.js holds distance, days, height, season and permits of the real treks, each with its sources and the day they were read (checked). They show on the start page, in the menu and on the readable pages, always marked as real and apart from the shortened walk in the game. Fees change: read the sources again from time to time and change checked with them.
+
+## First lesson, notes and passport
+
+lesson.js shows walking, looking round and running on the first visit, for keys or for thumbs; each step is done by doing it, and Skip or Enter ends it. Settings has Show me the controls. Links with ?play and players who have already reached a stop do not get it.
+
+hints.js holds eight short notes about real trekking (altitude sickness, cold, water, walking slowly, porters, pack animals, rubbish). Each comes once, when the walk gives the reason: strain, cold, thirst or fatigue on the meters, 2,450 metres of height, porters or mules close by. All can be read again in the Journal under Notes from the trail, with links to their sources, and can be switched off.
+
+passport.js keeps a stamp for every finished trek, with the day of the first time (Journal, Trek passport).
+
+## Counting visitors
+
+measure.js counts which trek is started, how far people get and who finishes, and whether it was a phone. No cookies, no names. It is off until an address is given at build time: VITE_COUNT_URL=https://NAME.goatcounter.com/count. Players can switch it off in the settings, and browsers that ask not to be tracked are not counted.
 
 steady.js eases the camera over steps, bumps and walls. node tests/steady-test.mjs walks every trek in both views and fails if the camera jerks more than the kit's own walker does.
 
@@ -86,6 +124,8 @@ speech.js shows the subtitle and speaks. It uses the browser's own Nepali voice 
 
 The trekker breathes harder on climbs, grunts on high steps, sighs when sitting down, shivers in the cold and hums on easy ground (feel.js, travel-audio.js).
 
+nature.js adds recordings from the Himalaya to the wind, rivers and steps the game makes itself: birds in the forest by day, cicadas low down and in the evening, and prayer flags flapping close by. mix() says how loud each is from height, weather, hour and place. The files in public/sound are loops with a quarter of a second to spare at both ends; their makers and licences are in public/credits.txt. J, the menu and the settings switch the sound off, quiet or on; everything goes through the one gain in ambience.js (loudness), and the browser's own voices follow it.
+
 ## Lakes
 
 lake.js draws the still water of the kit trails: Tilicho Lake and its tarn, Panchakunda Lake, the dam pond and the pool at Phutphute. The kit's places and shapes stay. The water mirrors sky, mountains and shore in a small extra picture (only within 140 m of a lake, every second frame), takes its depth from the ground below, ruffles with the chosen wind, shows rings in rain, and grows ice along cold shores when it snows. Colours, clearness and ice per lake are in kinds at the top. The south and Chhomrong treks have only running water and the small pond before Annapurna Base Camp. The new treks have Phoksundo Lake and Birendra Lake.
@@ -116,7 +156,9 @@ The vertical trailer promo/trekquest-trailer.mp4 (1080 x 1920, 31.8 s) is filmed
 
 ## Verification
 
-These need the server and Chrome; TREK_URL= gives another address. node tests/opening-test.mjs checks the opening flight, node tests/phone-test.mjs the phone layout, node tests/bridge-test.mjs crosses every bridge on foot and with each ride, and comes to the hanging bridges from two metres beside the path, node tests/home-test.mjs meets the villagers, node tests/wild-test.mjs the wild animals, node tests/caravan-test.mjs meets and overtakes the pack animals, also on bridges, node tests/seo-test.mjs checks the page head, node tests/village-test.mjs the fields, kitchen smoke, home sounds and log bridges.
+These need the server and Chrome; TREK_URL= gives another address. node tests/opening-test.mjs checks the opening flight, node tests/phone-test.mjs the phone layout, node tests/controls-test.mjs the start page, moving the buttons and photo mode (ONLY=wayIn,moving,upright,pictures picks parts), node tests/bridge-test.mjs crosses every bridge on foot and with each ride, and comes to the hanging bridges from two metres beside the path, node tests/home-test.mjs meets the villagers, node tests/wild-test.mjs the wild animals, node tests/caravan-test.mjs meets and overtakes the pack animals, also on bridges, node tests/seo-test.mjs checks the page head, node tests/village-test.mjs the fields, kitchen smoke, home sounds and log bridges.
+
+node tests/share-test.mjs checks the trek facts, the pictures to share and the counting, node tests/sound-test.mjs measures the sound and its switch, and node tests/notes-test.mjs goes through the first lesson with keys and with thumbs, the notes and the passport (ONLY=keys,thumbs,notes,passport for single parts). node tests/seo-test.mjs also opens every readable page and follows its links.
 
 node tests/lake-test.mjs checks depth, mirror image, ice and cost control of every lake.
 

@@ -6,6 +6,7 @@ import {kitT,smooth,along} from './kit-ground.js'
 import {streams,flooded,wet} from './stream.js'
 import {thicket} from './grove.js'
 import {riverCell,tarns,shoreAt,roof,dry} from './valley.js'
+import {strung} from './nature.js'
 
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
@@ -155,6 +156,7 @@ export function bunting(scene){
  const pos=[],col=[],flutter=[],idx=[],cords=[]
  const palette=['#23539B','#DAD7CD','#B02A2C','#2F7A46','#D9A82B'].map(c=>new T.Color(c))
  function strand(a,b,sag){
+  strung.push([(a.x+b.x)/2,-(a.z+b.z)/2])
   const n=Math.max(4,Math.round(a.distanceTo(b)/.34))
   const at=u=>a.clone().lerp(b,u).setY(a.y+(b.y-a.y)*u-4*sag*u*(1-u))
   for(let i=0;i<n;i++){

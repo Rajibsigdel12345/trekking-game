@@ -31,6 +31,15 @@ async function phone(name,trail,sideways){
  await touch('touchMove',[from[0],from[1]-110*first.h/390]);await page.waitForTimeout(900);now=await S();assert.ok(now.stick.far&&now.speed>walk*1.3,'runs when pushed far '+now.speed+' '+walk)
  await touch('touchEnd');now=await S();assert.equal(now.stick.y,0)
  assert.deepEqual(await page.evaluate(()=>asked.slice(0,2)),['full','landscape'],'full screen and sideways at the first touch')
+ // Run answers the right thumb while the left one walks, and straight after a swipe; once for each touch.
+ const raw=(type,...at)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:at.map(([x,y,id])=>({x,y,id}))}),pressed=()=>page.evaluate(()=>document.querySelector('#touch [data-run]').getAttribute('aria-pressed')==='true')
+ const run=[...await page.evaluate(()=>{const r=document.querySelector('#touch [data-run]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}),2],left=[...glass(...from),1],right=[...glass(first.w*.6,first.h*.4),1],aside=[...glass(first.w*.68,first.h*.4),1]
+ for(let i=0;i<4;i++){
+  const was=await pressed()
+  if(i<2){await raw('touchStart',left);await page.waitForTimeout(120);await raw('touchStart',left,run);await raw('touchEnd',run)}
+  else {await raw('touchStart',right);await raw('touchMove',aside);await raw('touchEnd',aside);await raw('touchStart',run);await raw('touchEnd',run)}
+  await page.waitForTimeout(400);assert.equal(await pressed(),!was,name+': Run answers '+(i<2?'while walking':'after a swipe'));if(i<2)await raw('touchEnd',left)
+ }
  // The right thumb looks round, two fingers come closer.
  await page.waitForTimeout(500);const yaw=(await S()).yaw,mid=[first.w*.6,first.h*.45];await touch('touchStart',mid);for(let i=1;i<=6;i++)await touch('touchMove',[mid[0]+i*15,mid[1]]);await touch('touchEnd')
  now=await S();assert.ok(now.yaw-yaw>.3&&now.yaw-yaw<.6,'looks round '+(now.yaw-yaw))
