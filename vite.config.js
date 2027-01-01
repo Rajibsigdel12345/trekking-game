@@ -2,6 +2,37 @@ import { defineConfig } from 'vite'
 
 // Shared links need full addresses. Give the address of the finished site when building: SITE_URL=https://example.com npm run build
 const site = (process.env.SITE_URL || process.env.URL || '').replace(/\/+$/, '')
+const analyticsId = process.env.GA_MEASUREMENT_ID?.trim()
+
+function analytics() {
+  return {
+    name: 'google-analytics',
+    apply: 'build',
+    transformIndexHtml() {
+      if (!analyticsId || (process.env.CONTEXT && process.env.CONTEXT !== 'production')) return
+      if (!/^G-[A-Z0-9]+$/.test(analyticsId)) {
+        throw new Error('GA_MEASUREMENT_ID must be a Google Analytics 4 measurement ID starting with G-')
+      }
+      return [
+        {
+          tag: 'script',
+          attrs: { async: true, src: `https://www.googletagmanager.com/gtag/js?id=${analyticsId}` },
+          injectTo: 'head',
+        },
+        {
+          tag: 'script',
+          children: `
+            window.dataLayer = window.dataLayer || [];
+            function gtag() { window.dataLayer.push(arguments); }
+            gtag('js', new Date());
+            gtag('config', '${analyticsId}');
+          `,
+          injectTo: 'head',
+        },
+      ]
+    },
+  }
+}
 const pages = {
   name: 'pages',
   transformIndexHtml(html) {
@@ -15,7 +46,7 @@ const pages = {
 }
 
 export default defineConfig({
-  plugins: [pages],
+  plugins: [pages, analytics()],
   build:{target:'esnext'},
   server: {
     allowedHosts: ['finishing-suggesting-off-cleveland.trycloudflare.com'],
