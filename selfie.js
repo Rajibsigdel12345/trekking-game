@@ -1,5 +1,6 @@
 ﻿import * as T from 'three'
 import {clamp} from './game.js'
+import {moved} from './screen.js'
 
 export function selfieMode(canvas,camera,hero,route){
  const bar=document.getElementById('photo')
@@ -18,7 +19,7 @@ export function selfieMode(canvas,camera,hero,route){
   canvas.setPointerCapture(e.pointerId)
  })
  canvas.addEventListener('pointermove',e=>{
-  if(active&&dragging)adjust(e.movementX,e.movementY)
+  if(active&&dragging)adjust(...e.pointerType==='mouse'?[e.movementX,e.movementY]:moved(e))
  })
  canvas.addEventListener('lostpointercapture',()=>dragging=false)
  canvas.addEventListener('wheel',e=>{

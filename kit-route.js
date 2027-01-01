@@ -1,12 +1,25 @@
 // Presents a trail from the kit as a game route. Kit metres: s = t along the trail, x to the side.
-import {useTrail,pathX,pathY,START} from './kit/terrain.js'
+import {useTrail,addTrail,pathX,pathY,START} from './kit/terrain.js'
 import {altitude,place} from './kit/world.js'
 import {clamp,bearing} from './geography.js'
+import './trails/real.js'
+
+// The game's own treks, in the kit's format.
+addTrail('ebc',()=>import('./trails/ebc.js'))
+addTrail('mardi',()=>import('./trails/mardi.js'))
+addTrail('manaslu',()=>import('./trails/manaslu.js'))
+addTrail('phoksundo',()=>import('./trails/phoksundo.js'))
+addTrail('langtang',()=>import('./trails/langtang.js'))
 
 const plans={
  south:{id:1,xp:600,credits:120,guide:'Cross the long bridge to Jhinu Danda, then climb the stone staircase to Chhomrong. The path goes on past Bamboo and the Baraha shrine to Annapurna Base Camp.'},
  north:{id:2,xp:700,credits:150,guide:'Cross the dam bridge and climb through the forest. Before the flag bridge, stone steps on the right lead down to the beach at Phutphute Waterfall. Then go on to Panchakunda Lake and North Annapurna Base Camp.'},
- tilicho:{id:3,xp:800,credits:180,guide:'Pass the stupas and Tare Gumba to Shree Kharka, then cross the flag bridge. Keep to the wall on the cliff path and move steadily through the landslide area. Rest at Tilicho Base Camp before the climb to Tilicho Lake.'}
+ tilicho:{id:3,xp:800,credits:180,guide:'Pass the stupas and Tare Gumba to Shree Kharka, then cross the flag bridge. Keep to the wall on the cliff path and move steadily through the landslide area. Rest at Tilicho Base Camp before the climb to Tilicho Lake.'},
+ ebc:{id:7,xp:1200,credits:260,guide:'Follow the Dudh Koshi to Phakding and the park gate, cross the high Hillary Bridge and climb to Namche Bazaar. Past Tengboche monastery the trees end. Walk slowly from Dingboche on: the air is thin. The trail ends among the tents on the Khumbu Glacier.'},
+ mardi:{id:4,xp:900,credits:190,guide:'Climb through the rhododendron forest to Forest Camp. After Low Camp the trees end and the path runs along the ridge, often above the clouds, to High Camp. Keep to the crest: both sides are steep. Machhapuchhre stands over the base camp.'},
+ manaslu:{id:6,xp:1100,credits:240,guide:'Follow the Budhi Gandaki up its gorge and cross the bridge to Philim. From Namrung on the villages are Tibetan. Rest a day at Samagaun and see Birendra Lake. Start early from Dharamsala: the way over Larke Pass is long and there is snow.'},
+ phoksundo:{id:5,xp:1000,credits:220,guide:'From Dunai walk up the dry gorge of the Suligad. Stop at the viewpoint above the great waterfall, then go through Ringmo to the turquoise lake. The cliff path over the water is narrow: walk on the wall side.'},
+ langtang:{id:5,xp:950,credits:200,guide:'Go up the forest gorge of the Langtang Khola by Bamboo and Lama Hotel. At Ghoda Tabela the valley opens. Pass the long mani walls on their left side. Kyanjin Gompa lies under Langtang Lirung; climb Kyanjin Ri for the widest view.'}
 }
 export async function kitRoute(id){
  const T=await useTrail(id),length=T.walkEnd-START,plan=plans[id]
@@ -43,7 +56,7 @@ export async function kitRoute(id){
   return along
  }
  // Along the side path the way on is back up the steps.
- const aim=(p,stop)=>onSide(p.x,p.s)?bearing(p,sideAt(progress(p)-2.5)):bearing(p,point(p.at+clamp(stop.at-p.at,-7,7)))
+ const aim=(p,stop,near=1)=>onSide(p.x,p.s)?bearing(p,sideAt(progress(p)-2.5)):bearing(p,point(p.at+clamp(stop.at-p.at,-7*near,7*near)))
  const finish=camps.at(-1)
  return {
   id,T,point,trail,nearest,camps,aim,scale:1,side,total,onSide,sideAt,progress,guide:plan.guide,

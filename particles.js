@@ -49,6 +49,8 @@ const kinds={
  snow:{life:.75,size:[.035,.16],alpha:.5,drag:3.2,fall:-1.6,tone:[.93,.96,1]},
  dust:{life:1.3,size:[.05,.34],alpha:.17,drag:2.6,fall:.05,tone:[.72,.63,.5]},
  spray:{life:.42,size:[.014,.03],alpha:.55,drag:.6,fall:-7.5,tone:[.8,.86,.92]},
+ splash:{life:.55,size:[.016,.036],alpha:.95,drag:.5,fall:-9,tone:[1.16,1.13,1.1]},
+ foam:{life:.5,size:[.05,.17],alpha:.5,drag:1.8,fall:-5,tone:[1.14,1.12,1.09]},
  breath:{life:1.7,size:[.025,.2],alpha:.3,drag:2.2,fall:.1,tone:[1,1,1]},
  smoke:{life:2.2,size:[.03,.28],alpha:.09,drag:1.4,fall:.35,tone:[.6,.6,.62]}
 }

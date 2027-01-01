@@ -20,7 +20,7 @@ async function open(trail,options={viewport:{width:1366,height:768}}){
    go:at=>{Object.assign(p,spot(at));walk=motion();yaw=aim(p,stops.find(q=>q.at>at+2)??route.finish);hero.root.rotation.y=-yaw;p.next=Math.max(0,stops.findIndex(q=>q.at>at))},
    sky:()=>({w:air.w,time:mood.time,night:air.night,temp:air.temp,status:$('status').textContent,open:!$('sky').hidden,saved:JSON.parse(localStorage.trek).weather}),
    key:code=>onkeydown({code,repeat:false,preventDefault(){}}),at:()=>p.at,ride:setRide,done:()=>{p.next=stops.length},snow:()=>lying.value}`})})
- await page.goto(url+'/?trail='+trail);await page.waitForFunction(()=>document.querySelector('#height')?.textContent&&window.L,null,{timeout:80000})
+ await page.goto(url+'/?play&trail='+trail);await page.waitForFunction(()=>document.querySelector('#height')?.textContent&&window.L,null,{timeout:80000})
  return {page,errors,L:(name,...a)=>page.evaluate(([n,a])=>L[n](...a),[name,a])}
 }
 const nepali=lines=>lines.every(([who,ne,en])=>who&&/[\u0900-\u097f]{2}/.test(ne)&&!/[\u0900-\u097f{}]/.test(en)&&en.length>3&&!/[{}]/.test(ne))

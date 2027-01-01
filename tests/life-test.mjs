@@ -30,7 +30,7 @@ async function open(trail){
    weather:(w,seconds,temp=-3,height=4100)=>{for(let i=0;i<seconds*4;i++)updateSnow(w,.25,temp,height);return [lying.value,snowfall.value]},
    camp:i=>visitCamp(camps.at(i)),dogsNear:()=>dogs.pack.map(d=>Math.hypot(d.x-p.x,d.s-p.s))
   };window.requestAnimationFrame=()=>{}`})})
- await page.goto(url+'/?trail='+trail,{timeout:80000});await page.waitForFunction(()=>!!window.L,null,{timeout:80000})
+ await page.goto(url+'/?play&trail='+trail,{timeout:80000});await page.waitForFunction(()=>!!window.L,null,{timeout:80000})
  return {page,errors,L:(name,...a)=>page.evaluate(([n,a])=>window.L[n](...a),[name,a])}
 }
 try{
@@ -80,12 +80,13 @@ try{
   // Prints are still there after walking away and coming back.
   await L('go',1160);await L('run',4);await L('go',1060);await L('run',4)
   assert.ok(await L('print',feet[0].x,feet[0].s)<-.4,'print kept');console.log('pass prints are kept')
-  // Snow gathers, stays when the sky clears, and boots print it where the ground was bare.
+  // Snow gathers, stays under cloud, and boots print it where the ground was bare. A clear sky takes it as fast as it came.
   await L('go',620);await L('run',20);let [lies,shows]=await L('weather',6,8);assert.ok(shows>.08&&shows<.6,'builds up slowly: '+shows)
-  ;[lies]=await L('weather',6,60);assert.ok(lies>.95);[lies,shows]=await L('weather',0,600,3);assert.ok(shows>.85,'still there ten minutes later: '+shows)
+  ;[lies]=await L('weather',6,60);assert.ok(lies>.95);[lies,shows]=await L('weather',1,600,3);assert.ok(shows>.85,'still there ten minutes later: '+shows)
   await L('run',160,{KeyW:true});await L('run',50);for(const f of await L('feet')){assert.ok(await L('snow',f.x,f.s)>.7);assert.ok(await L('print',f.x,f.s)<-.5,'print in fresh snow')}
   ;[lies]=await L('weather',5,120,6);assert.ok(lies<.05,'rain washes it away')
-  console.log('pass snow builds up, stays and takes prints')
+  ;[lies]=await L('weather',6,60);assert.ok(lies>.95);[lies,shows]=await L('weather',0,20,-3);assert.ok(lies===0&&shows<.05,'gone twenty seconds after the sky clears: '+shows)
+  console.log('pass snow builds up, stays, takes prints and melts in the sun')
   assert.deepEqual(errors,[])
  })()
  await Promise.all([one,two]);console.log('Life checks passed')

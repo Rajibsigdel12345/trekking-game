@@ -12,7 +12,7 @@ vec3 CustomToneMapping( vec3 color ) {
  float l=dot(g,vec3(.2126,.7152,.0722));
  // Open shade is blue, but not as blue as a clear sky.
  float cool=max(0.,g.b-max(g.r,g.g))*(1.-smoothstep(.25,.6,l));
- g=mix(vec3(l),g,1.05-min(.45,cool*2.2));
+ g=mix(vec3(l),g,1.05-min(.56,cool*4.));
  g=mix(g,g*g*(3.-2.*g),.1)*1.02;
  g*=mix(vec3(.995,1.,1.01),vec3(1.02,1.005,.97),smoothstep(.12,.72,l));
  return pow(clamp(g,0.,1.),vec3(2.2));
@@ -128,7 +128,7 @@ const composeShader=common+`
 uniform sampler2D source, depthMap, air;
 uniform highp sampler3D field;
 uniform vec2 airSize;
-uniform vec3 haze, sunward, sunlight;
+uniform vec3 haze, sunward, sunlight, sunAt;
 uniform float seconds, daylight, beams, drift, murk;
 void main(){
   ivec2 at=ivec2(gl_FragCoord.xy);
@@ -156,8 +156,15 @@ void main(){
     col*=1.-drift*smoothstep(.5,.72,cloud)*smoothstep(60.,320.,d);
   }
   float mu=max(0.,dot(ray,sunward));
-  col=mix(col,haze+pow(mu,14.)*vec3(1.,.75,.4)*.4*daylight,sum.g);
-  col+=sunlight*beams*sum.b*(.045+.16*mu*mu*mu+.5*pow(mu,18.));
+  // A hill close by that stands before the sun takes the glow with it; far mountains keep the haze in front of them.
+  float seen=1.;
+  if(mu>.72&&sunAt.z>0.){
+    seen=0.;vec2 size=vec2(textureSize(depthMap,0));
+    for(int i=0;i<8;i++){float a=float(i)*2.4;vec2 q=clamp(sunAt.xy+vec2(cos(a),sin(a)*1.6)*.012*sqrt(float(i)),.002,.998);seen+=smoothstep(140.,1500.,metres(texelFetch(depthMap,ivec2(q*size),0).r));}
+    seen=mix(1.,mix(seen/8.,1.,.12),smoothstep(.72,.93,mu));
+  }
+  col=mix(col,haze+pow(mu,14.)*vec3(1.,.75,.4)*.4*daylight*seen,sum.g);
+  col+=sunlight*beams*sum.b*(.045+.16*mu*mu*mu*mix(.6,1.,seen)+.5*pow(mu,18.)*seen);
   gl_FragColor=vec4(col,min(d,60000.));
 }`
 
@@ -293,7 +300,7 @@ export function graphics(renderer,scene,camera){
     depthMap:{value:target.depthTexture},shade:{value:null},shadeVP:{value:new T.Matrix4()},shaded:{value:0},field:{value:noiseVolume()},
     texel:{value:new T.Vector2()},airSize:{value:new T.Vector2()},inSize:{value:new T.Vector2()},outSize:{value:new T.Vector2()},jitter:{value:new T.Vector2()},
     debug:{value:0},flash:{value:0},seconds:{value:0},mist:{value:0},turnNoise:{value:0},aspect:{value:1},shutter:{value:0},fresh:{value:1},beams:{value:0},murk:{value:0},drift:{value:0},
-    daylight:{value:1},haze:{value:scene.fog.color},sunward:{value:sunDirection},sunlight:{value:new T.Color(1,.75,.4)},samplesFog:{value:8},
+    daylight:{value:1},haze:{value:scene.fog.color},sunward:{value:sunDirection},sunAt:{value:new T.Vector3()},sunlight:{value:new T.Color(1,.75,.4)},samplesFog:{value:8},
     source:{value:target.texture},air:{value:airMap.texture},frame:{value:mixed.texture},past:{value:null},glow:{value:b.texture},halo:{value:b2.texture}
   }
   const airPass=screen(u,airShader),compose=screen(u,composeShader),dry=screen(u,underShader)
@@ -321,7 +328,7 @@ export function graphics(renderer,scene,camera){
     const scale=renderer.getPixelRatio()
     const high=hdr&&scale>=1
     renderer.getDrawingBufferSize(size);frontSize.value.copy(size)
-    const water=!!scene.userData.water;if(water)flowOn(scene)
+    const water=!!scene.userData.water&&flowOn(scene,camera,high)
     if(!high){
       // Without the extra pass water shows its own colour and mirrors the sky only.
       view.on.value=0;if(water)camera.layers.enable(WET)
@@ -368,10 +375,11 @@ export function graphics(renderer,scene,camera){
     }
     camera.projectionMatrix.copy(lens)
     const sun=scene.children.find(o=>o.isDirectionalLight),shadow=sun?.shadow,lit=renderer.shadowMap.enabled&&shadow?.map?.depthTexture
+    {const q=u.sunAt.value.copy(sunDirection).transformDirection(camera.matrixWorldInverse),front=q.z<-.05;q.applyMatrix4(camera.projectionMatrix);q.set(q.x*.5+.5,q.y*.5+.5,front?1:0)}
     u.shaded.value=lit?1:0;if(lit){u.shade.value=shadow.map.depthTexture;u.shadeVP.value.copy(shadow.matrix)}
     if(sun)u.sunlight.value.copy(sun.color).multiplyScalar(sun.intensity)
-    const clear=!!scene.userData.clearAir,gloom=[0,.3,1,.25,1,1,1,1][air.w]??0,density=scene.fog.density
-    u.beams.value=density?(air.night?.0016:.0021*(1+1.3*T.MathUtils.smoothstep(.75-sunDirection.y,0,.55)))*(1+Math.min(2,density*260)):0
+    const clear=!!scene.userData.clearAir,gloom=[0,.3,1,.25,1,1,1,1][air.w]??0,density=scene.fog.density+(scene.fog.woods??0)
+    u.beams.value=density?(air.night?.0016:.0021*(1+.55*T.MathUtils.smoothstep(.75-sunDirection.y,0,.55)))*(1+Math.min(2,density*260)):0
     u.drift.value=air.night?0:.34*(1-gloom)+.1
     u.seconds.value=time;u.murk.value=density
     const bolt=scene.userData.flash??0;u.flash.value=bolt*bolt*(.6+.4*Math.sin(bolt*17))

@@ -77,6 +77,14 @@ for(const [from,to] of valley.bridges){
  const i=Math.floor((from-first)/8),j=Math.ceil((to-first)/8),a=trail[i],b=trail[j]
  for(let k=i+1;k<j;k++){const t=(k-i)/(j-i);trail[k]={x:mix(a.x,b.x,t),s:mix(a.s,b.s,t),h:mix(a.h,b.h,t),at:trail[k].at}}
 }
+// The path comes to a hanging bridge in line with it, not round the corner of its gate.
+for(const [from,to] of [...data.spans,...valley.bridges.filter(([a,b])=>b-a>70&&b-a<100)])for(const way of [-1,1]){
+ const index=at=>Math.round((at-first)/8),e=index(way<0?from:to),n=9,o=e+way*n,inner=trail[e-way*2]
+ if(!trail[o+way])continue
+ const P0=trail[o],before=trail[o+way],P3=trail[e],l0=Math.hypot(P0.x-before.x,P0.s-before.s),l3=Math.hypot(P3.x-inner.x,P3.s-inner.s),c=Math.hypot(P3.x-P0.x,P3.s-P0.s)*.42
+ const P1={x:P0.x+(P0.x-before.x)/l0*c,s:P0.s+(P0.s-before.s)/l0*c},P2={x:P3.x+(P3.x-inner.x)/l3*c,s:P3.s+(P3.s-inner.s)/l3*c}
+ for(let k=1;k<n;k++){const t=k/n,u=1-t,w=[u*u*u,3*u*u*t,3*u*t*t,t*t*t],put=v=>w[0]*P0[v]+w[1]*P1[v]+w[2]*P2[v]+w[3]*P3[v];Object.assign(trail[o-way*k],{x:put('x'),s:put('s')})}
+}
 function between(a,b,t){
  return {x:mix(a.x,b.x,t),s:mix(a.s,b.s,t),at:mix(a.at,b.at,t),h:mix(a.h,b.h,t)}
 }
@@ -111,8 +119,8 @@ export function nearest(x,s,around){
 export function bearing(p,target){
  return Math.atan2(target.x-p.x,target.s-p.s)
 }
-export function aim(p,stop){
- const delta=clamp(stop.at-p.at,-24,24)
+export function aim(p,stop,near=1){
+ const delta=clamp(stop.at-p.at,-24*near,24*near)
  return bearing(p,point(p.at+delta))
 }
 export function coordinates(p){

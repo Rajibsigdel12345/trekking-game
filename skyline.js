@@ -4,8 +4,8 @@ import {kitSky} from './kit-sky.js'
 import * as T from 'three'
 
 // The kit sky surrounds the camera. Birds and valley cloud keep their places.
-export function skyline(scene,renderer,sun,kit){
- const sky=kitSky(scene,renderer,sun,kit?.T),birds=flock(scene),clouds=kit?()=>{}:cloudBanks(scene),tint=new T.Color()
+export function skyline(scene,renderer,sun,kit,scale=1){
+ const sky=kitSky(scene,renderer,sun,kit?.T,scale),birds=flock(scene),clouds=kit?()=>{}:cloudBanks(scene),tint=new T.Color()
  return (pos,air,time,hour)=>{
   sky(pos,air,hour)
   birds(pos,time,air.night)

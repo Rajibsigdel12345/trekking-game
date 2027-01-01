@@ -2,15 +2,16 @@
 // instanced copies that are culled by map cell. Adapted from the kit's models.js.
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {snowfall,wetness,walkers,lamps} from './materials.js'
+import {snowfall,walkers,lamps,settled} from './materials.js'
+import {settle,slab,slabLook,stoneSurfaces,weathered} from './stone.js'
 import {bush,bambooClump,crown,birchLeaves} from './foliage.js'
 
 export const base='/trail/'
 export const wind={value:0}
-const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','slab_a','slab_b','slab_c','slab_d','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b','birch_a','birch_b','boulder_pale_a','boulder_pale_b','cairn']
+const names=['house_a','house_b','house_c','lodge_blue','lodge_teal','lodge_red','chorten','shrine','suspension_bridge','rock_overhang','doko','firewood','bench','abc_sign','dry_wall','bamboo','fern_a','fern_b','grass_tuft','tussock','marigold','shrub','far_pine','far_fir','far_rhodo','boulder_a','boulder_b','boulder_c','boulder_big','boulder_alpine','edge_a','edge_b','pine_a','pine_b','fir_a','rhodo_a','rhodo_b','birch_a','birch_b','boulder_pale_a','boulder_pale_b','cairn']
 const leaves=/branch|spray|frond|tuft|tussock|marigold|bb_/
 const snowy=/^(paving|rock|slate|roof_.*|wall_dry|rock_pale|concrete|falls_cliff)$/
-const items={},shared={},wettable=[],lit=[]
+const items={},shared={},lit=[]
 
 // A patch of single grass blades, about a metre wide. Each blade is a thin bent strip that narrows to its
 // tip; the shader below bends it in gusts and away from whoever walks through.
@@ -34,7 +35,27 @@ function blades(count,seed){
  g.setIndex(index)
  return g
 }
-function bladeLook(){
+// A tussock of the high meadows: long dry blades from one root that arch outward on every side.
+// kinds of blade colour: at the root, in the middle, at the tip.
+const straw=[[.11,.06,.02],[.47,.28,.075],[.76,.53,.20]],lawn=[[.035,.055,.012],[.105,.175,.035],[.30,.36,.10]]
+function clump(count,seed,colours=straw,size=1){
+ const r=()=>(seed=seed*16807%2147483647)/2147483647,pos=[],nor=[],col=[],bend=[],index=[]
+ for(let i=0;i<count;i++){
+  const a=r()*6.283,out=.03+.13*Math.sqrt(r()),c=Math.cos(a),s=Math.sin(a),h=(.26+.26*r())*size,reach=(.08+.42*r())*(.5+out*4)*size,w=(.0065+.005*r())*Math.sqrt(size),twist=(r()-.5)*.8,k=pos.length/3,ripe=.7+.45*r(),green=r()<.16
+  for(let j=0;j<=2;j++){
+   const t=j/2,away=out+reach*t*t,y=h*(1.25*t-.32*t*t*(1+reach)),wide=w*(1-.55*t)
+   for(const side of j<2?[-1,1]:[0]){
+    pos.push(c*away-s*(side*wide+twist*t*t*.1),y,s*away+c*(side*wide+twist*t*t*.1));nor.push(c*.45,.85,s*.45)
+    const q=colours[j];col.push(q[0]*ripe*(green?.55:1),q[1]*ripe*(green?1.05:1),q[2]*ripe);bend.push(t*.8)
+   }
+  }
+  index.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4)
+ }
+ const g=new T.BufferGeometry()
+ for(const [name,list,n] of [['position',pos,3],['normal',nor,3],['color',col,3],['bend',bend,1]])g.setAttribute(name,new T.Float32BufferAttribute(list,n))
+ g.setIndex(index);return g
+}
+export function bladeLook(from=26,to=36){
  const m=new T.MeshStandardMaterial({name:'blades_tuft',vertexColors:true,roughness:.8,side:T.DoubleSide})
  m.onBeforeCompile=s=>{
   s.uniforms.uWind=wind;s.uniforms.walkers=walkers;s.uniforms.snowfall=snowfall
@@ -56,13 +77,13 @@ attribute float bend;uniform float uWind,snowfall;uniform vec4 walkers[3];varyin
     field.xz+=off.xz/max(d,.05)*k*.22;field.y-=k*.17;
    }
    // Blades sink into the ground with distance instead of popping out.
-   field.y-=bend*.5*smoothstep(26.,36.,distance(field.xz,cameraPosition.xz));
+   field.y-=bend*${to>40?'1.1':'.5'}*smoothstep(${from}.,${to}.,distance(field.xz,cameraPosition.xz));
    vec4 mvPosition=viewMatrix*field;
    gl_Position=projectionMatrix*mvPosition;`)
   // World position for shadows and fog must follow the bent blade.
   s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','vec4 worldPosition=field;')
   s.fragmentShader='varying float vBend;uniform float snowfall;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),snowfall*.75*vBend);`)
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.61,.66),snowfall*.62*vBend);`)
    .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    #if NUM_DIR_LIGHTS>0
@@ -70,6 +91,7 @@ attribute float bend;uniform float uWind,snowfall;uniform vec4 walkers[3];varyin
     reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vBend*(.06+.3*pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.));
    #endif`)
  }
+ m.customProgramCacheKey=()=>'blades'+from+to
  return m
 }
 
@@ -112,21 +134,6 @@ function growLeaves(){
  if(items.far_rhodo)items.far_birch=items.far_rhodo.map(({geometry,material})=>{const m=copy(material);m.color.setRGB(.95,.72,.3);return {geometry,material:m}})
 }
 
-// Weather snow settles on upward faces, as it does on the ground.
-function settle(shader){
- shader.uniforms.snowfall=snowfall;shader.uniforms.wetness=wetness
- shader.vertexShader='varying float vUp;\n'+shader.vertexShader.replace('#include <defaultnormal_vertex>',`#include <defaultnormal_vertex>
-  #ifdef USE_INSTANCING
-   vUp=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal).y;
-  #else
-   vUp=normalize(mat3(modelMatrix)*objectNormal).y;
-  #endif`)
- shader.fragmentShader='varying float vUp; uniform float snowfall,wetness;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  diffuseColor.rgb*=1.-.42*wetness*smoothstep(-.4,.5,vUp);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.88,.93),snowfall*.85*smoothstep(.4,.85,vUp));`)
-  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),wetness*smoothstep(-.1,.7,vUp));`)
-}
 function sway(amount,low,leafy=false){
  return s=>{
   s.uniforms.uWind=wind;s.uniforms.walkers=walkers;s.uniforms.snowfall=snowfall
@@ -154,15 +161,35 @@ function sway(amount,low,leafy=false){
      transformed+=push;}
    }`:''}`)
   // Light passes through leaves; both faces keep the same normal so foliage stays evenly lit.
-  s.fragmentShader='varying vec2 vLoad;uniform float snowfall;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.9),snowfall*smoothstep(.3,.85,vLoad.x)*(.12+.4*vLoad.y));`).replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  s.fragmentShader='varying vec2 vLoad;uniform float snowfall;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+   // Leaves right in front of the eye dissolve, so that a bush never hides the trekker.
+   float close=length(vViewPosition);if(close<2.4&&smoothstep(1.1,2.4,close)<.004+.992*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;`).replace('#include <color_fragment>',`#include <color_fragment>
+   // The dark between the leaves stays dark, so a snowy tree keeps its shape.
+   float load=snowfall*smoothstep(.3,.85,vLoad.x)*(${amount?'.1+.42*vLoad.y':'.05+.3*vLoad.y'});
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.60,.67)*clamp(.12+dot(diffuseColor.rgb,vec3(2.,3.,2.)),.2,1.),load);`).replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    // These normals can point away from the viewer, where gloss turns into white glare.
    reflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.3;
    #if NUM_DIR_LIGHTS>0
-    float back=pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.)*.9+.22;
+    float back=pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.)*.9+.22;back*=1.-load*1.4;
     reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*back*.2;
    #endif`)
  }
+}
+// The Himalayan birch: cream and copper bark that peels in curls, with dark dashes across it and a rough grey foot.
+function birchBark(s){
+ s.uniforms.snowfall=snowfall
+ s.vertexShader='varying vec3 vBark;varying float vSeed;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  vBark=position;vSeed=0.;
+  #ifdef USE_INSTANCING
+   vSeed=fract(instanceMatrix[3].x*.37+instanceMatrix[3].z*.73)*40.;
+  #endif`)
+ s.fragmentShader='varying vec3 vBark;varying float vSeed;uniform float snowfall;\n'+settled+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  {float round_=(vBark.x-vBark.z)*11.+vSeed,near=1.-smoothstep(14.,34.,length(vViewPosition));
+   float sheet=layNoise(vec2(round_*.22,vBark.y*1.9+vSeed)),curl=layNoise(vec2(round_*.5+7.,vBark.y*6.5)),dash=layNoise(vec2(round_*.9,vBark.y*62.)),wide_=layNoise(vec2(round_*.35+3.,vBark.y*17.));
+   vec3 bark=mix(vec3(.47,.37,.29),vec3(.62,.54,.46),sheet);
+   bark=mix(bark,vec3(.30,.145,.085),smoothstep(.56,.74,curl)*.75);
+   bark*=1.-.62*near*smoothstep(.70,.82,dash)*smoothstep(.45,.6,wide_);bark*=1.-.35*near*smoothstep(.05,.0,abs(curl-.6));
+   bark=mix(bark,vec3(.13,.115,.10)*(.7+.6*dash),smoothstep(.75,.05,vBark.y+curl*.3)*.85);diffuseColor.rgb=bark;}`)
 }
 function tune(m){
  if(m.userData.tuned)return
@@ -175,6 +202,7 @@ function tune(m){
   // Far conifers are dark blue-green, not bleached by the sun.
   if(/bb_(fir|pine)/.test(n))m.color.setRGB(.86,1,.93)
   if(/bb_rhodo/.test(n))m.color.setRGB(.74,1,.6)
+  if(n==='tussock')m.color.setRGB(.70,.74,1.25)
   m.alphaTest=.38;m.side=T.DoubleSide;m.roughness=.85
   m.color.multiplyScalar(/marigold/.test(n)?1.15:/bb_/.test(n)?.46:/bamboo/.test(n)?.6:/frond/.test(n)?.72:.92)
   const amount=/tuft|tussock|frond|marigold/.test(n)?.07:/spray/.test(n)?.05:/bb_/.test(n)?0:.06
@@ -182,9 +210,12 @@ function tune(m){
   m.onBeforeCompile=sway(amount,low)
   m.customProgramCacheKey=()=>'leaf'+amount+low
  }else if(snowy.test(m.name)){
-  m.onBeforeCompile=settle
+  // Granite of the gorge: pale beside slate, but never chalk.
+  if(m.name==='rock_pale')m.color.setRGB(.62,.61,.585)
+  m.onBeforeCompile=settle;m.userData.stone=true
   m.customProgramCacheKey=()=>'settle'
-  wettable.push([m,m.roughness])
+ }else if(m.name==='birch_bark'){
+  m.onBeforeCompile=birchBark;m.customProgramCacheKey=()=>'birch_bark'
  }else if(/^(glass|curtain|sign_window)$|^tent_(orange|yellow)|^canvas_(blue|cream|green)/.test(m.name)){
   // Somebody is home after dark: lamps behind glass and curtains, lanterns in the tents.
   const tent=/tent|canvas/.test(m.name)
@@ -195,18 +226,36 @@ function tune(m){
 // Wet stone and roofs take a sheen in the rain.
 export function setWet(){for(const [m,glow] of lit)m.emissiveIntensity=glow*lamps.value}
 
+// The kit's firs end as blunt as a brush. Their upper third narrows to a tip, a little unevenly from whorl to whorl.
+function taper(parts){
+ let top=0;for(const {geometry:g} of parts){g.computeBoundingBox();top=Math.max(top,g.boundingBox.max.y)}
+ for(const {geometry:g} of parts){
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+   const y=p.getY(i),u=(y/top-.58)/.42;if(u<=0)continue
+   if(y>top*.8)p.setY(i,top*.8+(y-top*.8)*(1-.35*(y/top-.8)/.2))
+   const k=(1-.9*u**1.5)*(1+.22*Math.sin(y*5.1+Math.atan2(p.getZ(i),p.getX(i))*2)*(1-u));p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)
+  }
+  p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()
+ }
+}
 export {items as library}
 export async function loadModels(wanted=names){
  const loader=new GLTFLoader()
  loader.register(parser=>({name:'shared_materials',loadMaterial:i=>shared[parser.json.materials[i].name]??=parser.loadMaterial(i)}))
- await Promise.all(wanted.map(async name=>{
+ // Laid stones are cut here, not loaded.
+ const look=slabLook(),cut=(name,geometry)=>{geometry.userData.step=true;items[name]=[{geometry,material:look}]}
+ for(const [i,k] of ['a','b','c','d'].entries())cut('slab_'+k,slab(37+i*811))
+ for(const [i,k] of ['a','b','c'].entries())cut('block_'+k,slab(5003+i*977,true))
+ await Promise.all([stoneSurfaces(largest>512?512:256),...wanted.filter(name=>!items[name]).map(async name=>{
   const {scene}=await loader.loadAsync(base+'models/'+name+'.glb'),parts=[]
   scene.updateMatrixWorld(true)
   scene.traverse(o=>{if(o.isMesh){tune(o.material);
    // Laid slabs and the small stones along the path are stepped over.
-   if(/^(slab|edge)_/.test(name))o.geometry.userData.step=true;parts.push({geometry:o.geometry,material:o.material})}})
+   if(/^edge_/.test(name))o.geometry.userData.step=true;parts.push({geometry:o.geometry,material:o.material})}})
+  if(/^fir/.test(name))taper(parts)
   items[name]=parts
- }))
+ })])
  if(!items.leaves_bamboo)growLeaves()
 }
 const bladeMaterial=bladeLook()
@@ -214,6 +263,7 @@ for(const [name,count,seed] of [['blades_a',90,71],['blades_b',70,917]]){
  const geometry=blades(count,seed);geometry.userData.step=true
  items[name]=[{geometry,material:bladeMaterial}]
 }
+{const near=bladeLook(13,18);for(const [name,geometry] of [['tussock_blades',clump(76,4441)],['grass_tuft_blades',clump(34,1733,lawn,.72)]]){geometry.userData.step=true;items[name]=[{geometry,material:near}]}}
 // Low and Medium hold smaller copies of every picture, as the ground does. The files are loaded once.
 const pictures=new Map()
 let largest=Infinity
@@ -230,6 +280,7 @@ function picture(t){if(t?.image?.width&&!pictures.has(t)){pictures.set(t,t.image
 export function textureSize(px){
  if(px===largest)return
  largest=px;for(const t of pictures.keys())fit(t)
+ if(items.slab_a)stoneSurfaces(px>512?512:256).catch(error=>console.warn(error))
 }
 export const parts=name=>items[name]
 
@@ -242,7 +293,7 @@ export function instances(name,matrices,{shadow=false,receive=true}={}){
   matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))
   mesh.castShadow=shadow;mesh.receiveShadow=receive
   mesh.computeBoundingSphere()
-  return mesh
+  return weathered(mesh)
  })
 }
 // Static props: collect placements, then draw each model once per map cell.
@@ -331,7 +382,9 @@ export function boxMaterial(kind){
    vec2 flat_=facing.x>.5?full.zy:facing.y>.5?full.xz:full.xy;
    ${kind==='timber'?'if(facing.y<.5&&length(instanceMatrix[1].xyz)<max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz)))flat_=flat_.yx;':''}
    vMapUv=vNormalMapUv=flat_/${metres.toFixed(1)};`)
+  if(m.userData.stone)settle(s)
  }
+ if(/stone|slate/.test(kind))m.userData.stone=true
  m.customProgramCacheKey=()=>'box'+kind
  return m
 }

@@ -2,6 +2,7 @@ import {mapped} from './mapped.js'
 import {landmarks} from './landmarks.js'
 ﻿import {kit,user,route,stops,trail,camps,coordinates,aim,point} from './game.js'
 import {rank,levels} from './campaign.js'
+import {treks} from './treks.js'
 const el=id=>document.getElementById(id)
 const meters=[
  ['♥','Health','#ff4941'],['ϟ','Stamina','#ffad29'],['♨','Hunger','#8bd950'],
@@ -44,14 +45,17 @@ function profileMap(p){
  const last=route.distanceMeters,hs=trail.map(t=>t.h),low=Math.min(...hs),high=Math.max(...hs)
  const x=at=>30+at/last*392,y=h=>250-(h-low)/(high-low)*118
  const line=trail.filter(t=>t.at<=last).map(t=>x(t.at).toFixed(1)+','+y(t.h).toFixed(1)).join(' ')
+ // Names stand above the line; where two would touch, the second hangs below it.
+ const room=[-99,-99]
  const marks=camps.map((t,i)=>{
-  const color=i<=p.next?'#65e5ba':'#ffd47e',h=point(t.at).h
+  const color=i<=p.next?'#65e5ba':'#ffd47e',h=point(t.at).h,lane=x(t.at)*.788+y(h)*.616,under=lane-room[0]<14&&lane-room[1]>=lane-room[0]?1:0;room[under]=lane
   return `<g data-camp="${i}" role="button" tabindex="0" aria-label="Visit ${t.name}"><circle cx="${x(t.at)}" cy="${y(h)}" r="11" fill="transparent"/><circle cx="${x(t.at)}" cy="${y(h)}" r="4" fill="${color}"/>
-  <text transform="translate(${x(t.at)+3} ${y(h)-10}) rotate(-52)" fill="${color}">${t.short}</text></g>`
+  <text transform="translate(${x(t.at)+(under?1:3)} ${y(h)+(under?15:-10)}) rotate(-52)" text-anchor="${under?'end':'start'}" fill="${color}">${t.short}</text></g>`
  }).join('')
- return `<b>NEPAL &nbsp; / &nbsp; ANNAPURNA</b><br>${Math.round(p.at)} of ${Math.round(last)} m &middot; ${coordinates(p)}
+ return `<b>NEPAL &nbsp; / &nbsp; ${treks[kit.id]?.region??'ANNAPURNA'}</b><br>${Math.round(p.at)} of ${Math.round(last)} m &middot; ${coordinates(p)}
  <svg viewBox="0 40 460 240" style="display:block;width:100%;margin:12px 0;background:#10292c;border-radius:10px;font:12px system-ui" aria-label="Trail height profile">
  <polygon points="30,266 ${line} 422,266" fill="#ffd47e22"/><polyline points="${line}" fill="none" stroke="#ffd47e" stroke-width="2.5" stroke-linejoin="round"/>
+ <g fill="#ffffff99" font-size="10"><text x="8" y="56">Highest point ${Math.round(high).toLocaleString('en')} m</text><text x="452" y="275" text-anchor="end">Lowest ${Math.round(low).toLocaleString('en')} m</text></g>
  ${marks}<circle pointer-events="none" cx="${x(Math.min(last,p.at))}" cy="${y(point(p.at).h)}" r="6" fill="#10adff" stroke="white" stroke-width="2"/></svg>
  Select a stop to explore it. Your trek stays paused. Blue marks your position.<br><small>Shortened trail &middot; Approximate altitudes &middot; For play only</small>`
 }

@@ -120,11 +120,11 @@ function painted(g,coat){
 }
 // ---- fur: the skin drawn again in thin layers, each holding fewer and thinner hairs
 const furry=`
- attribute vec4 comb;varying vec3 vRest;varying float vHair;varying float vLong;uniform float layers;uniform float blow;uniform float now;
+ attribute vec4 comb;varying vec3 vRest;varying float vHair;varying float vLong;uniform float layers;uniform float blow;uniform float now;uniform vec3 soak;
 `
 function furMaterial(shells){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:0,envMapIntensity:.9})
- m.uniforms_={layers:{value:shells},blow:{value:0},now:{value:0},snowy:{value:0}}
+ m.uniforms_={layers:{value:shells},blow:{value:0},now:{value:0},snowy:{value:0},soak:{value:new T.Vector3()}}
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,m.uniforms_)
   s.vertexShader=furry+s.vertexShader
@@ -132,8 +132,8 @@ function furMaterial(shells){
     vRest=position;vLong=comb.w;vHair=${shells?'(float(gl_InstanceID)+.75)/layers*mix(.62,1.,smoothstep(2.,14.,layers))':'0.'};
     float sway=sin(now*2.3+position.z*9.+position.y*7.)*.5+sin(now*3.7+position.x*17.)*.3;
     vec3 lie=comb.xyz*.95+vec3(0.,-.25,0.)+vec3(sway,0.,.4)*blow*smoothstep(.012,.05,comb.w);
-    vec3 transformed=position+(normal*(vHair-.38*vHair*vHair)+lie*vHair*vHair*.72)*comb.w;`)
-  s.fragmentShader=`varying vec3 vRest;varying float vHair;varying float vLong;uniform float snowy;uniform float layers;
+    vec3 transformed=position+(normal*(vHair-.38*vHair*vHair)+lie*vHair*vHair*.72)*comb.w*(1.-.55*max(soak.y*smoothstep(soak.x+.05,soak.x-.03,position.y),soak.z*.7));`)
+  s.fragmentShader=`varying vec3 vRest;varying float vHair;varying float vLong;uniform float snowy;uniform float layers;uniform vec3 soak;
    float h31(vec3 p){p=fract(p*vec3(.1031,.1103,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
   `+s.fragmentShader
    .replace('void main() {',`void main(){
@@ -147,7 +147,10 @@ function furMaterial(shells){
     float deep=mix(.44,1.1,pow(vHair,.6));${shells?'':'deep=mix(1.,.36,smoothstep(.003,.012,vLong));'}
     float vary=smoothstep(.004,.016,vLong);
     diffuseColor.rgb*=deep*mix(1.,mix(.8,1.2,id),mix(.22,1.,vary))*mix(.84,1.14,tuft);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),snowy*smoothstep(.55,.95,vHair)*step(.45,tuft));`)
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),snowy*smoothstep(.55,.95,vHair)*step(.45,tuft));
+    // Wet fur is dark and hangs in points.
+    float dew=max(soak.y*smoothstep(soak.x+.05,soak.x-.03,vRest.y+tuft*.04),soak.z*.8);diffuseColor.rgb*=1.-.55*dew*mix(.75,1.,tuft);`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.36,dew*.8);')
    .replace('#include <lights_fragment_begin>',`
     // Light passes a little way through the coat.
     normal=normalize(mix(normal,normalize(vViewPosition),.12));
@@ -263,6 +266,7 @@ export function dog({coat='kalu',size=1,collar=true}={}){
  }
  root.scale.setScalar(size)
  return {root,bones,set,size,pose,rest,
+  wet(w){for(const m of furs)m.uniforms_.soak.value.set(w.to/size,w.how,w.all)},
   // Fewer layers of fur further away.
   detail(count,time,wind,snow){
    for(const [g,m] of layers){g.instanceCount=count;m.uniforms_.layers.value=count}

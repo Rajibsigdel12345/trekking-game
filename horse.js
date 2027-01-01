@@ -44,22 +44,22 @@ function jointed(mesh,rear){
   at.forEach(([q,a],i)=>{bones[i].position.set(0,q[0],q[1]);bones[i].rotation.x=a-base[i]})
  }
 }
-// Ribbons of hair. roots: [point, outward]; each hangs under its own weight.
-function hair(roots,{length,width,fall,curl=.03,seed=3}){
+// Ribbons of hair. roots: [point, direction, share of the length, colour, normal of the skin it lies flat on]; each hangs under its own weight.
+export function hair(roots,{length,width,fall,curl=.03,seed=3,bends=7}){
  let r=seed;const rnd=()=>(r=r*16807%2147483647)/2147483647,pos=[],uv=[],col=[],sway=[],idx=[]
- for(const [root,out] of roots){
-  const l=length*(.72+.45*rnd()),w=width*(.6+.8*rnd()),n=7,tone=.55+.75*rnd(),drift=(rnd()-.5)*curl*3,p=root.clone(),dir=out.clone().normalize(),across=V(rnd()-.5,rnd()*.3,rnd()-.5).cross(dir).normalize(),start=pos.length/3
+ for(const [root,out,size=1,[red,green,blue]=[1,.92,.85],skin] of roots){
+  const l=length*size*(.72+.45*rnd()),w=width*(.6+.8*rnd()),n=bends,tone=.55+.75*rnd(),drift=(rnd()-.5)*curl*3,p=root.clone(),dir=out.clone().normalize(),across=(skin?skin.clone().add(V(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(.7)):V(rnd()-.5,rnd()*.3,rnd()-.5)).cross(dir).normalize(),start=pos.length/3
   for(let i=0;i<=n;i++){
    const k=i/n,half=w*(1-k*k*.85)*.5
-   for(const e of [-1,1]){pos.push(p.x+across.x*half*e,p.y+across.y*half*e,p.z+across.z*half*e);uv.push((e+1)/2,k);col.push(tone,tone*.92,tone*.85);sway.push(k*k)}
+   for(const e of [-1,1]){pos.push(p.x+across.x*half*e,p.y+across.y*half*e,p.z+across.z*half*e);uv.push((e+1)/2,k);col.push(tone*red,tone*green,tone*blue);sway.push(k*k)}
    dir.lerp(fall,.34).normalize();p.addScaledVector(dir,l/n);p.z+=Math.sin(k*5+drift*40)*curl*.12;p.x+=drift*.06
    if(i<n)idx.push(start+i*2,start+i*2+1,start+i*2+2,start+i*2+2,start+i*2+1,start+i*2+3)
   }
  }
  const g=new T.BufferGeometry();g.setIndex(idx).setAttribute('position',new T.Float32BufferAttribute(pos,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2)).setAttribute('color',new T.Float32BufferAttribute(col,3)).setAttribute('sway',new T.Float32BufferAttribute(sway,1));g.computeVertexNormals();return g
 }
-const wind={now:{value:0},gust:{value:0}}
-function hairLook(){
+export const wind={now:{value:0},gust:{value:0}}
+export function hairLook(){
  const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d');g.clearRect(0,0,64,128)
  for(let i=0;i<46;i++){const x=3+Math.random()*58,q=60+Math.random()*195|0;g.strokeStyle=`rgb(${q},${q},${q})`;g.lineWidth=1.2+Math.random()*1.6;g.beginPath();g.moveTo(x,0);g.quadraticCurveTo(x+Math.random()*8-4,64,32+(x-32)*(.35+Math.random()*.5),70+Math.random()*62);g.stroke()}
  const map=new T.CanvasTexture(c);map.flipY=false

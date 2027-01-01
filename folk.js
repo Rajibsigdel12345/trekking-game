@@ -113,7 +113,7 @@ export function trekkers(scene,hero,world){
   m.yaw=steer(m.m,dt,m.yaw,angle,speed)
   let x=m.x+m.m.x*dt,s=m.s+m.m.s*dt
   // Bodies keep apart.
-  for(const n of [{x:o.x,s:o.s,r:o.ride?.95:.62},...parties.flatMap(z=>z.on?z.members:[]).filter(z=>z!==m).map(z=>({x:z.x,s:z.s,r:.6}))]){
+  for(const n of [{x:o.x,s:o.s,r:o.ride?.95:.62},...parties.flatMap(z=>z.on?z.members:[]).filter(z=>z!==m).map(z=>({x:z.x,s:z.s,r:.6})),...world.beasts?.()??[]]){
    const ux=x-n.x,us=s-n.s,r=Math.hypot(ux,us);if(r<n.r&&r>1e-4){const push=Math.min(n.r-r,dt*1.6)/r;x+=ux*push;s+=us*push}
   }
   ;[x,s]=world.settle(m.x,m.s,x,s);m.x=x;m.s=s
@@ -125,10 +125,11 @@ export function trekkers(scene,hero,world){
   gait(m.m,dt,m,m.yaw,x-fromX,s-fromS,false,surface,m.size)
   if(m.m.landed&&far<26)world.tread(m.m.feet[m.m.landed],m.m.landed,far)
   // Solid for the walker, but they give way when somebody keeps pushing.
-  m.push=clamp(m.push+(far<.52&&o.speed>.05||far<.5&&o.wants?dt:-dt*.6),0,1.4)
+  // A wheel or a horse's chest touches them while its rider is still a good metre away.
+  m.push=clamp(m.push+(far<.52&&o.speed>.05||far<(o.ride&&o.speed<1.2?1.55:.5)&&o.wants?dt:-dt*.6),0,1.4)
   m.body.x=m.x;m.body.s=m.s;m.body.r=.42*(1-clamp((m.push-.35)*2,0,1))
  }
- return {parties,talk,place:bring,
+ return {parties,talk,you,place:bring,
   // The nearest person to talk to.
   near(x,s,limit=4.4){return parties.flatMap(q=>q.on?q.members:[]).map(m=>({m,far:Math.hypot(m.x-x,m.s-s)})).filter(q=>q.far<limit).sort((a,b)=>a.far-b.far)[0]},
   // The player asks for a story.

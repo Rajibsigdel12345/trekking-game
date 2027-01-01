@@ -27,7 +27,7 @@ async function trek(id,places){
    return {walked:p.distance-from,height:jerk(0),tilt:jerk(1)}
   }`})
  })
- await page.goto(url+'/?trail='+id,{timeout:80000})
+ await page.goto(url+'/?play&trail='+id,{timeout:80000})
  await page.waitForFunction(()=>!!window.walkCamera,null,{timeout:80000})
  for(const at of places)for(const [name,first,assisted] of [['third person',false,false],['first person',true,false],['assisted',false,true]]){
   const r=await page.evaluate(a=>walkCamera(...a),[at,first,assisted])

@@ -1,4 +1,5 @@
-// Walks the three kit trails, the steps to Phutphute Waterfall and back, and the game's features on them.
+// Walks the kit's trails and the game's own treks, the steps to Phutphute Waterfall and back, and the game's features on them.
+// TREKS=ebc,mardi picks some.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=process.env.TREK_URL??'http://localhost:5173'
@@ -27,7 +28,7 @@ async function open(id){
    state:()=>JSON.parse(JSON.stringify({trek,p,c,ride,assist,user,air,side:kit?side():0,y:floor(p.x,p.s),names:camps.map(c=>c.name),finish:route.finish,panel:!panel.hidden,text:article.innerText,title:$('title').textContent,height:$('height').textContent,peaks:peaks.active,photo:photo.active})),
    go:(t,d=0)=>{Object.assign(p,point(t-camps[0].s));p.x+=d;walk=motion();c=condition(route.start)},
    path:t=>land.pathX(t),bridgeY:t=>land.bridgeY(t),floor:(x,s)=>floor(x,s),
-   walkTo,line:()=>kit.side,ride:setRide,fogDraw:()=>{render();return scene.fog.density},
+   rested:()=>{c.water=c.food=100;c.fatigue=c.cold=c.strain=0;c.health=100;energy=100},walkTo,line:()=>kit.side,ride:setRide,fogDraw:()=>{render();return scene.fog.density},
    press:(yaw_,seconds)=>{keys={KeyW:true};for(let i=0;i<seconds*90;i++){yaw=yaw_;update(1/90)}keys={}},
    assistRun:()=>{
     assist=true;keys={KeyW:true,ShiftLeft:true};let beach=false,looked=0,worst=0
@@ -42,7 +43,7 @@ async function open(id){
    }
   }`})
  })
- await page.goto(url+'/?trail='+id,{timeout:80000})
+ await page.goto(url+'/?play&trail='+id,{timeout:80000})
  await page.waitForFunction(()=>!!window.K,null,{timeout:80000})
  const get=()=>page.evaluate(()=>K.state()),click=name=>page.getByRole('button',{name}).first().click()
  const ok=(name,v)=>{assert.ok(v,id+': '+name);console.log('pass',id,name)}
@@ -76,7 +77,7 @@ async function waterfall({page,ok,get}){
 async function features({page,get,click,ok,key},id){
  let s=await get()
  ok('starts at '+s.names[0],s.trek===id&&s.p.at<1)
- await key('e');ok('guide talks',(await get()).text.includes({north:'Phutphute',south:'Jhinu',tilicho:'Tare Gumba'}[id]));await click('Walk freely')
+ await key('e');ok('guide talks',(await get()).text.includes({north:'Phutphute',south:'Jhinu',tilicho:'Tare Gumba',ebc:'Namche',mardi:'Machhapuchhre',manaslu:'Samagaun',phoksundo:'Ringmo',langtang:'Kyanjin'}[id]));await click('Walk freely')
  await key('m');s=await get()
  for(let i=0;i<s.names.length;i++){
   await page.locator('[data-camp="'+i+'"] text').click({timeout:5000})
@@ -111,12 +112,20 @@ async function tilicho({page,ok,get}){
  await page.evaluate(()=>K.go(578));worst=await walk(582,1120);ok('walks the landslide, Base Camp and snow plateau to the terrace',worst<.12)
  await page.evaluate(()=>K.press(0,8));s=await get();ok('stops at the terrace railing above the lake',s.p.s<=1123.41&&s.p.s>1122)
 }
+// With the keys over the whole path: nowhere stuck, no sudden step.
+async function wholeWay({page,ok},id){
+ const end=await page.evaluate(()=>{const {finish}=K.state();K.go(finish.s-finish.at);return finish.s})
+ const stuck=[];let worst=0;for(let t=-40;t<end;t+=60){const list=await page.evaluate(([a,b])=>{K.rested();const out=[];for(let t=a;t<b;t+=6){const r=K.walkTo(K.path(t),t,20),{side}=K.state();out.push([t,{...r,side}]);if(r.left>=.5)K.go(t)}return out},[t,Math.min(end,t+60)]);for(const [at,r] of list){if(r.left>=.5)stuck.push(at+' (side '+r.side.toFixed(1)+', '+r.left.toFixed(1)+' m short)');worst=Math.max(worst,r.jump)}}
+ assert.equal(stuck.join('; '),'',id+' stuck')
+ ok('walks the whole path ('+worst.toFixed(3)+' m)',worst<.2)
+}
 async function trek(id){
  const t=await open(id),{page,ok,get,click,key,errors}=t
- await features(t,id)
+ if(!process.env.QUICK)await features(t,id)
  if(process.env.SHOT){await key('m');await page.screenshot({path:process.env.SHOT+'/'+id+'-map.png'});await key('Escape');await key('n');await page.waitForTimeout(500);await page.screenshot({path:process.env.SHOT+'/'+id+'-treks.png'});await key('Escape')}
  if(id==='north')await waterfall(t)
  else if(id==='tilicho')await tilicho(t)
+ else if(id!=='south')await wholeWay(t,id)
  else{
   await page.evaluate(()=>K.go(-446));let r=await page.evaluate(()=>K.walkTo(K.path(-308),-308,120))
   ok('crosses the long Jhinu bridge',r.left<.5&&r.jump<.12)
@@ -139,4 +148,4 @@ async function trek(id){
  ok('menu switches to the mapped trek and keeps XP',s.trek==='classic'&&s.names[0]==='New Bridge'&&s.user.xp>0&&s.p.at===-3888)
  assert.deepEqual(errors,[]);await page.close()
 }
-try{await Promise.all(['north','south','tilicho'].map(trek));console.log('Kit trail checks passed')}finally{await browser.close()}
+try{const ids=(process.env.TREKS??'north,south,tilicho,ebc,mardi,manaslu,phoksundo,langtang').split(',');for(let i=0;i<ids.length;i+=3)await Promise.all(ids.slice(i,i+3).map(trek));console.log('Kit trail checks passed')}finally{await browser.close()}

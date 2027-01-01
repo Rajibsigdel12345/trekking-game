@@ -53,6 +53,7 @@ function posture(d,dt,time,surface,look){
  s.neck.pitch=-s.chest.pitch*.75+d.lookUp*.45-.24*run-.1*trot+nod-1.62*sniff;s.head.pitch=-s.chest.pitch*.25+d.lookUp*.55+.16*run+.06*trot-nod*.6+.35*sniff+.03*sniff*Math.sin(time*9)
  s.chest.p.y-=.1*sniff;s.chest.pitch-=.24*sniff
  const pant=d.heat*(1-sniff);s.jaw=Math.max(.26*pant+.045*pant*Math.sin(time*19),d.bark>0?.42*Math.sin(Math.PI*clamp(d.bark/.22,0,1)):0);s.tongue=pant>.25?1:.3
+ if(d.shake>0){const k=Math.sin(Math.PI*clamp(d.shake/1.15,0,1)),a=k*Math.sin(time*44);s.chest.roll+=.42*a;s.pelvis.roll-=.34*Math.sin(time*44-.9)*k;s.head.roll=(s.head.roll??0)+.6*a;s.head.pitch+=.25*k}
  // Ears swing with the stride; the tail tells how the dog feels.
  const flop=trot*.16*Math.sin(2*f)+run*.35*Math.sin(f)+.02*Math.sin(time*1.3);s.ears.lift=clamp(.06+flop+.12*(look?1:0)*(1-d.go),-.1,.6);s.ears.back=-.12*run+.25*d.fond
  s.tail.wag=(.1+.62*d.joy)*Math.sin(d.wag)*(1-.6*d.run);s.tail.drop=.55*d.run+.95*lie+.35*sit-.1*d.joy;s.tail.uncurl=.75*d.run+.9*lie+.3*sit
