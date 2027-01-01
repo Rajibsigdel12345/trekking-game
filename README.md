@@ -132,3 +132,7 @@ Run npm.cmd test and npm.cmd run build. With Vite running at http://localhost:51
 
 
 
+
+## Google Analytics
+
+Set GA_MEASUREMENT_ID in Netlify's production build environment to the G- ID from the TrekQuest Google Analytics 4 web data stream. Redeploy and open the production site, then check Reports > Realtime in Google Analytics. The tag records page views and is omitted when the ID is absent, in the Vite dev server, and on Netlify previews.
