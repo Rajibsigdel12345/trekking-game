@@ -205,3 +205,55 @@ test('on every trek the path runs straight on to its hanging bridges, between th
   for(const b of BRIDGES)for(const t of [-6,-4,-2,0,b.length/4,b.length/2,b.length,b.length+2,b.length+4])assert.ok(Math.abs(pathX(b.t0+t)-pathX(b.t0+b.length/2))<.3,id+' bridge '+b.t0+' at '+t)
  }
 })
+import {facts,factCard,checked} from './facts.js'
+import {treks} from './treks.js'
+test('every trek has its real facts, each with permits and sources one can open',()=>{
+ assert.deepEqual(Object.keys(facts).sort(),Object.keys(treks).sort())
+ for(const [id,f] of Object.entries(facts)){
+  for(const k of ['distance','days','high','season','hard'])assert.ok(f[k]?.length>5,id+' '+k)
+  assert.ok(f.permits.some(p=>/NPR 3,000/.test(p)),id+' park fee');assert.ok(f.from.length>=3)
+  for(const [name,url] of f.from)assert.ok(name&&new URL(url).protocol==='https:',id+' '+url)
+  const card=factCard(id);for(const words of ['Check before you travel',checked,'The trail in the game is shortened',f.high])assert.ok(card.includes(words),id+' '+words)
+ }
+ // The two treks through restricted areas say so.
+ for(const id of ['manaslu','phoksundo'])assert.match(facts[id].permits.join(),/Restricted area permit/)
+})
+import {mix} from './nature.js'
+import fs from 'node:fs'
+test('the land sounds right for height, weather and hour, and everything goes through one volume',()=>{
+ const low={high:1800,woods:.8},base={high:4800,woods:0}
+ assert.ok(mix(low).birds>.7&&mix(base).birds===0,'birds in the forest, none at base camp')
+ assert.equal(mix({...low,hour:21}).birds,0);assert.equal(mix({...low,w:5}).birds,0,'no birds in heavy rain')
+ assert.ok(mix({...low,hour:21}).cicadas>2*mix(low).cicadas,'cicadas are an evening sound');assert.equal(mix({high:3000,hour:21}).cicadas,0)
+ assert.ok(mix(base).wind>1.8*mix(low).wind,'more wind above the trees')
+ assert.ok(mix({...base,near:1,w:3}).flags>2*mix({...base,near:1}).flags);assert.equal(mix({...base,w:3}).flags,0,'no flapping without flags')
+ for(const w of [0,1,2,3,4,5,6,7])for(const hour of [8,12,17,21])for(const high of [900,2500,3500,5600])for(const [k,v] of Object.entries(mix({high,w,hour,woods:.5,near:.5})))assert.ok(v>=0&&v<=2.4,k+' '+v)
+ // One way to the loudspeaker: what does not pass the volume could not be switched off.
+ const ways=f=>fs.readFileSync(f,'utf8').match(/connect\([^()]*\.destination\)/g)??[]
+ assert.deepEqual(ways('ambience.js'),['connect(audio.destination)'])
+ for(const f of fs.readdirSync('.').filter(f=>f.endsWith('.js')&&f!=='ambience.js'))assert.deepEqual(ways(f),[],f)
+})
+import {notes,advisor} from './hints.js'
+test('notes about real trekking come once, for a reason, and never one after the other',()=>{
+ for(const n of notes){assert.ok(n.title&&n.text.length>60&&n.text.length<190,n.id+' '+n.text.length);assert.ok(n.from.length);for(const [name,url] of n.from)assert.ok(name&&new URL(url).protocol==='https:')}
+ assert.equal(new Set(notes.map(n=>n.id)).size,notes.length)
+ const calm={walking:true,high:1500,reached:0,energy:100,water:100,cold:0,fatigue:0,strain:0,porters:()=>99,animals:()=>99}
+ const run=(user,seconds,o,free=true)=>{const shown=[],slip={show:n=>shown.push(n.id),hide:()=>shown.push('-')},a=advisor({slip,user,save(){},hand:false});for(let t=0;t<seconds;t+=.25)a.step(.25,{...calm,...o},typeof free==='function'?free(t):free);return shown}
+ assert.deepEqual(run({},300,{}),[],'nothing without a reason')
+ assert.deepEqual(run({},24,{water:40}),[],'not at once')
+ const user={};assert.deepEqual(run(user,400,{water:40,high:3000}),['water','-','height','-'],'one by one, each once')
+ assert.deepEqual(user.noted,['water','height']);assert.deepEqual(run(user,300,{water:40,high:3000}),[],'and never again')
+ assert.deepEqual(run({notes:false},300,{strain:80}),[],'switched off')
+ assert.deepEqual(run({},300,{strain:80},false),[],'not while somebody talks')
+ assert.deepEqual(run({},60,{strain:80,porters:()=>3}).slice(0,1),['strain'],'health before manners')
+ assert.deepEqual(run({},30,{strain:80},t=>t>28),['strain'],'comes in the first quiet moment after the wait')
+})
+import * as passport from './passport.js'
+test('a finished trek gets one stamp with the day of the first time',()=>{
+ const u=initial();assert.equal(passport.count(u),0);assert.ok(!passport.pages(u).includes('class="got"'))
+ assert.ok(passport.stamp(u,'ebc',new Date(2027,0,2,23,30)));assert.equal(u.stamps.ebc,'2027-01-02');assert.ok(!passport.stamp(u,'ebc',new Date(2028,4,4)));assert.equal(u.stamps.ebc,'2027-01-02')
+ // Finished before there was a passport.
+ u.clears[0]=1;u.kitClears={south:2,north:0};assert.equal(passport.count(u),3);assert.ok(passport.finished(u,'classic')&&passport.finished(u,'south')&&!passport.finished(u,'north'))
+ const html=passport.pages(u);assert.equal(html.match(/class="got"/g).length,3);assert.equal(html.match(/class="not"/g).length,6);assert.match(html,/2 JAN 2027/);assert.match(html,/KHUMBU · NEPAL/)
+ assert.ok(!html.includes('undefined')&&!html.includes('NaN'))
+})

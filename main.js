@@ -2,11 +2,20 @@ import {updateSnow,snowfall,lying,walkers,lamps,wetness} from './materials.js'
 import {lookout,summits} from './lookout.js'
 import {transport,modes} from './transport.js'
 import {selfieMode} from './selfie.js'
+import {photoMode} from './freecam.js'
+import {darkroom} from './darkroom.js'
+import {factCard} from './facts.js'
+import {count,counting} from './measure.js'
+import {arranging} from './arrange.js'
 import {graphics} from './graphics.js'
 import {wind} from './kit-models.js'
 import {skyline} from './skyline.js'
 import {hud,atlasMap} from './hud.js'
-import {ambience,soundOn,soundReady} from './ambience.js'
+import {ambience,soundOn,soundReady,loudness} from './ambience.js'
+import {flagsNear} from './nature.js'
+import {slipOfPaper,advisor,allNotes} from './hints.js'
+import {lesson} from './lesson.js'
+import * as passport from './passport.js'
 import * as T from 'three'
 import {save,rank,ranks,reward} from './campaign.js'
 import {datum,scale as unit} from './geography.js'
@@ -22,6 +31,7 @@ import {murmur,waterLevel,beside} from './stream.js'
 import {touchPad} from './touch.js'
 import {pane,hand,moved,watch} from './screen.js'
 import {crisp} from './crisp.js'
+import {pictures,small} from './pictures.js'
 import {companions} from './dogs.js'
 import {moods} from './mood.js'
 import {opening} from './opening.js'
@@ -50,7 +60,9 @@ renderer.debug.checkShaderErrors=import.meta.env.DEV
 document.body.prepend(renderer.domElement)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.08,kit?9000:18000)
 let detail=1
-function resize(){camera.aspect=pane.w/pane.h;camera.updateProjectionMatrix();renderer.setSize(pane.w,pane.h);if(detail>1)renderer.setSize(pane.w*detail,pane.h*detail,false)}
+// The room where photos are made may ask for a tall picture, and for a larger one while it works.
+let room=null
+function resize(){if(room?.busy)return;const [w,h]=room?.frame()??[pane.w,pane.h];camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);if(detail>1)renderer.setSize(w*detail,h*detail,false)}
 const sharpen=hand?crisp(k=>{detail=k;resize()}):null
 watch(resize)
 // isFog as well: then three.js hands the shaders two numbers, near (haze of the air) and far (mist in the woods, see kit-sky.js).
@@ -65,6 +77,7 @@ say('Waking the trekker',.2)
 const model=playerModel(scene)
 // Touch devices start on Low until a preset is chosen. Low also trims plants, trees and textures.
 const preset=Array.isArray(user.quality)&&[.65,.85,1,1.25].includes(user.quality[0])?user.quality:hand?[.65,false]:[1,true]
+await pictures(preset[0]<.8)
 const area=await (kit?import('./kit-scene.js').then(m=>m.kitScene(scene,preset[0],text=>say(text,.34))):import('./classic-scene.js').then(m=>m.classicScene(scene,preset[0]))).catch(error=>{
  say('Could not load the trail scenery. Reload to retry.')
  throw error
@@ -86,9 +99,8 @@ const hero=await model.catch(error=>{
  say('Could not load the trekker. Check the connection and reload to try again.')
  throw error
 })
-say('Saddling the horse',.7)
-
-const placeRide=await transport(scene,soft)
+say('Meeting the guide',.7)
+const placeRide=transport(scene,soft)
 const peaks=lookout(camera,kit)
 const draw=graphics(renderer,scene,camera)
 const film=opening({camera,spot,floor,trek,name:treks[trek].name,region:treks[trek].region,facts:treks[trek].about})
@@ -118,7 +130,12 @@ let p=fresh(),yaw=aim(p,stops[0]),pitch=.105,zoom=4.45,stride=0,jog=false,energy
 let walk=motion()
 const view=steady()
 let ride=0,rideSlope=0,travelSpeed=0,machine=riding()
-function setRide(i){
+async function setRide(i){
+ if(i===1){
+  // The horse may still be on its way.
+  const waiting=setTimeout(()=>note('Saddling the horse'),250)
+  try{await placeRide.fetch()}catch{note('The horse could not come. Check the connection');return}finally{clearTimeout(waiting)}
+ }
  walk=motion()
  ride=i;rideSlope=0;travelSpeed=0;machine=riding();moment.reset()
  p.ride=i
@@ -127,6 +144,7 @@ function setRide(i){
  note(modes[i].name)
 }
 function rides(){
+ placeRide.fetch().catch(()=>{})
  menu('Choose a ride',tip('WASD or arrows to travel. Hold Shift for speed. Press B to switch or dismount. Select On foot to walk.','Left thumb to travel, further out or Run for speed. Ride switches or gets you off again. Select On foot to walk.'),modes.map((mode,i)=>[mode.name,()=>setRide(i)]).concat([['Back',()=>{}]]))
 }
 let firstPerson=user.firstPerson===true
@@ -254,6 +272,11 @@ function atlas(){
   }
  }
 }
+// The real trek behind this trail: distance, days, permits, with the sources.
+function realTrek(id=trek,back=pause){
+ menu(treks[id].name,'',[['Back',back]])
+ const box=document.createElement('div');box.innerHTML=factCard(id);article.querySelector('p').replaceWith(box);article.className='card'
+}
 // How far the player has come on each trek.
 function walked(id){
  const n=id==='classic'?user.clears[0]:user.kitClears?.[id],on=id==='classic'?user.run:user.kitRuns?.[id]
@@ -263,7 +286,7 @@ function chooseTrek(){
  menu('Choose a trek','Each trek keeps its own progress. Gear, credits and XP are shared.',
   Object.entries(treks).map(([id,t])=>[t.name,()=>{
    if(id===trek)return
-   checkpoint();user.trek=id;persist()
+   checkpoint();user.trek=id;persist();sessionStorage.setItem('sent',id)
    location.href=location.pathname
   }]).concat([['Back',()=>{}]]))
  article.className='grid'
@@ -272,7 +295,9 @@ function chooseTrek(){
   const done=id===trek?'You are here':walked(id)
   cards[i].className='trek'+(id===trek?' here':'')
   cards[i].setAttribute('aria-label',t.name+(done?' ('+done+')':'')+': '+t.about)
-  cards[i].innerHTML='<img alt="" src="/trail/images/'+id+'.jpg"><span class="where">'+t.region+'</span>'+(done?'<span class="state">'+done+'</span>':'')+'<strong>'+t.name+'</strong><span>'+t.about+'</span>'
+  cards[i].innerHTML='<img alt="" decoding="async" src="/trail/images/small/'+id+'.webp"><span class="where">'+t.region+'</span>'+(done?'<span class="state">'+done+'</span>':'')+'<strong>'+t.name+'</strong><span>'+t.about+'</span>'
+  const more=document.createElement('button');more.className='real';more.textContent='Trek facts';more.setAttribute('aria-label','Trek facts: '+t.name);more.onclick=()=>realTrek(id,chooseTrek)
+  const tile=document.createElement('div');tile.className='tile';cards[i].before(tile);tile.append(cards[i],more)
  })
 }
 // The animals of the treks, and where to look for them.
@@ -286,26 +311,48 @@ function spotted(name,kind){
 function journal(){
  const seen=user.spotted??[],all=Object.values(animals),met=all.filter(([name])=>seen.includes(name)),peaksSeen=seen.filter(name=>!all.some(a=>a[0]===name)).length
  const found='<span class="found"><b>Animals '+met.length+' / '+all.length+'</b>'+all.map(([name,where])=>seen.includes(name)?'<span>'+name+'</span>':'<span class="not">'+name.split(',')[0]+': look '+where+'</span>').join('')+(peaksSeen?'<b>Summits named with the binoculars: '+peaksSeen+'</b>':'')+'</span>'
- menu(ranks[rank(user)],user.xp+' XP &middot; '+user.credits+' credits &middot; '+user.reputation+' reputation'+found+user.history.slice(-12).reverse().map(h=>h.name+' &middot; '+h.meters+' m &middot; +'+h.xp+' XP').join('<br>'),[['Back',pause]])
+ menu(ranks[rank(user)],user.xp+' XP &middot; '+user.credits+' credits &middot; '+user.reputation+' reputation'+found+user.history.slice(-12).reverse().map(h=>h.name+' &middot; '+h.meters+' m &middot; +'+h.xp+' XP').join('<br>'),[['Trek passport: '+passport.count(user)+' of '+Object.keys(treks).length,stampsPage],['Notes from the trail',trailNotes],['Back',pause]])
+}
+function stampsPage(){
+ const n=passport.count(user),all=Object.keys(treks).length
+ menu('Trek passport',(n===all?'All '+all+' treks walked. Shabash!':n?n+' of '+all+' treks walked. A new stamp comes when you reach the end of a trek.':'Reach the end of a trek and it gets its stamp here.')+passport.pages(user),[['Choose a trek',chooseTrek],['Back',journal]])
+}
+function trailNotes(){
+ menu('Notes from the trail','Advice for real treks, with where it comes from. It does not replace a doctor or your guide.'+allNotes(),[['Notes while walking: '+(user.notes===false?'off':'on'),()=>{user.notes=user.notes===false;persist();trailNotes()}],['Back',journal]])
 }
 function complete(){
  assist=false
  const h=kit?reward(user,trek,p,route,user.kitClears??={}):reward(user,route.id,p)
  user.wear=user.wear.map((v,i)=>Math.max(0,v-(i===2&&route.id<8?0:6+route.id)))
+ const fresh=passport.stamp(user,trek)
  keep();persist()
- menu('Trek complete',h.meters+' m walked &middot; '+h.gain+' m ascent<br>'+(stops.length-1)+' checkpoints &middot; '+h.seconds+' seconds<br>+'+h.xp+' XP &middot; +'+h.credits+' credits<br>'+ranks[rank(user)]+' &middot; '+user.xp+' XP',[['Explore base camp',()=>note(tip('Free exploration - V for first person, G for peaks','Free exploration - behind the three dots: View for your own eyes, Peaks for their names'))],['Expedition map',atlas],['Choose a trek',chooseTrek],['Mountain views',()=>peaks.key('KeyG')],['Replay',reset],['Journal',journal],['Gear shop',pack]])
+ menu('Trek complete',(fresh?'<b>A new stamp in your trek passport: '+passport.count(user)+' of '+Object.keys(treks).length+'</b><br>':'')+h.meters+' m walked &middot; '+h.gain+' m ascent<br>'+(stops.length-1)+' checkpoints &middot; '+h.seconds+' seconds<br>+'+h.xp+' XP &middot; +'+h.credits+' credits<br>'+ranks[rank(user)]+' &middot; '+user.xp+' XP',[['Explore base camp',()=>note(tip('Free exploration - V for first person, G for peaks','Free exploration - behind the three dots: View for your own eyes, Peaks for their names'))],['Expedition map',atlas],['Choose a trek',chooseTrek],['Mountain views',()=>peaks.key('KeyG')],['Replay',reset],['Trek passport',stampsPage],['Journal',journal],['Gear shop',pack]])
 }
 function fogDensity(natural){
  return user.fog==='off'?0:user.fog==='on'?Math.max(.006,natural):natural
 }
+// Sound: on, quiet or off. J switches it off and on again.
+const volume=()=>user.mute?0:user.quiet?.4:1
+function hearing(){loudness(volume());persist()}
+function toggleSound(){user.mute=!user.mute;hearing();note(user.mute?tip('Sound off - J brings it back','Sound off - the menu brings it back'):'Sound on')}
+const soundNow=()=>'Sound: '+(user.mute?'off':user.quiet?'quiet':'on')
+loudness(volume())
 function toggleFog(){
  user.fog=user.fog==='on'||(!user.fog&&scene.fog.density>=.005)?'off':'on'
  persist()
  note('Fog '+user.fog)
 }
 function settings(){
- menu('Graphics','High and Epic enable soft shadows, bloom, volumetric fog and optional camera blur on HDR hardware.',[...[['Low',.65],['Medium',.85],['High',1],['Epic',1.25]].map(([name,k])=>[name+(renderer.getPixelRatio()===k?' ✓':''),()=>{quality(k,k>=1);note('Graphics: '+name)}]),['Fog: '+(user.fog??'auto')+tip(' (H)',''),()=>{toggleFog();settings()}],['Opening flight: '+(user.film===false?'off':'on'),()=>{user.film=user.film===false;persist();settings()}],['Automatic fog',()=>{delete user.fog;persist();settings()}],['Subtitles: '+(user.subtitles===false?'off':'on'),()=>{user.subtitles=user.subtitles===false;subtitles();persist();settings()}],['Motion blur '+(user.blur===false?'off':'on'),()=>{user.blur=user.blur===false;persist();settings()}],['Back',pause]])
+ menu('Graphics','High and Epic enable soft shadows, bloom, volumetric fog and optional camera blur on HDR hardware.',[...[['Low',.65],['Medium',.85],['High',1],['Epic',1.25]].map(([name,k])=>[name+(renderer.getPixelRatio()===k?' ✓':''),()=>{quality(k,k>=1);if(k>=.8&&small())return sharper(name);note('Graphics: '+name)}]),[soundNow()+tip(' (J)',''),()=>{if(user.mute)user.mute=user.quiet=false;else if(user.quiet)user.mute=true;else user.quiet=true;hearing();settings()}],['Fog: '+(user.fog??'auto')+tip(' (H)',''),()=>{toggleFog();settings()}],['Notes while walking: '+(user.notes===false?'off':'on'),()=>{user.notes=user.notes===false;persist();settings()}],['Show me the controls',()=>teacher.start()],['Opening flight: '+(user.film===false?'off':'on'),()=>{user.film=user.film===false;persist();settings()}],['Automatic fog',()=>{delete user.fog;persist();settings()}],['Panels on the screen: '+(user.bare?'hidden':'shown')+tip(' (U)',''),()=>{clearView();settings()}],[tip('Move the panels','Move the buttons'),()=>desk.open()],...(counting()?[['Anonymous counting: '+(user.count===false?'off':'on'),()=>{user.count=user.count===false;persist();settings()}]]:[]),['Subtitles: '+(user.subtitles===false?'off':'on'),()=>{user.subtitles=user.subtitles===false;subtitles();persist();settings()}],['Motion blur '+(user.blur===false?'off':'on'),()=>{user.blur=user.blur===false;persist();settings()}],['Back',pause]])
 }
+// Low starts with small pictures. The full ones come when the trek is opened again.
+function sharper(name){
+ menu('Graphics: '+name,'The pictures of stone, ground and leaves were loaded small, for Low. Open the trek again to get the sharp ones. You go on where you are.',[['Open again now',()=>{checkpoint();sessionStorage.setItem('sent',trek);location.reload()}],['Later',()=>{}]])
+}
+// Map, goal, health and height can go away, for a clear view of the mountains.
+function clearView(){user.bare=!user.bare;persist();panels()}
+const panels=()=>document.body.classList.toggle('bare',!!user.bare)
+panels()
 const subtitles=()=>document.body.classList.toggle('silent',user.subtitles===false)
 subtitles()
 function quality(scale,shadows){
@@ -319,16 +366,24 @@ function applyQuality(scale,shadows){
 }
 applyQuality(...preset)
 // What the player reads about the controls: keys, or thumbs on a phone.
-const howTo=()=>hand?'Put your left thumb anywhere on the left to walk; push further out to run. Drag on the right to look round, two fingers to move closer. The three dots hold everything else: sit, drink, rest, dogs, map, weather and more. Rest at the flags. The weather stays as you choose.'
- :'<span class="keys">'+[['W A S D','Walk'],['Shift','Run'],['Mouse','Look round, scroll to zoom'],['B','Bicycle, dirt bike, horse'],['E','Talk'],['L','Binoculars'],['P','Selfie'],['V','Your own eyes'],['G','Names of the peaks'],['X','Sit down'],['Q','Drink'],['R','Rest at a camp'],['Z','Pet or call the dogs'],['K','Headlamp'],['T','Weather'],['Y','Time of day'],['H','Fog'],['F','Steering help'],['I','Pack and shop'],['M','Map and stops'],['N','All treks'],['Esc','This menu']].map(([k,what])=>'<span><kbd>'+k+'</kbd>'+what+'</span>').join('')+'</span>Click the picture to hold the mouse. The weather and the time stay as you choose.'
-function pause(){if(visit)return atlas();menu('Trek paused',howTo(),[[p.next===stops.length?'Explore base camp':'Resume',()=>{}],['Restart',reset],['Expedition map',atlas],['Choose a trek',chooseTrek],['Journal',journal],['Rides',rides],['Weather: '+weather[mood.w]+', '+mood.time.toLowerCase()+(hand?'':' (T, Y)'),()=>mood.show(12)],['Pack / shop',pack],['Settings',settings]])}
-const photo=selfieMode(renderer.domElement,camera,hero,route)
+const howTo=()=>hand?'Put your left thumb anywhere on the left to walk; push further out to run. Drag on the right to look round, two fingers to move closer. The three dots hold everything else: sit, drink, rest, dogs, map, weather and more. Move there lets you put every button where you like it and lock it. Rest at the flags. The weather stays as you choose.'
+ :'<span class="keys">'+[['W A S D','Walk'],['Shift','Run'],['Mouse','Look round, scroll to zoom'],['B','Bicycle, dirt bike, horse'],['E','Talk'],['L','Binoculars'],['O','Photo mode'],['P','Selfie'],['U','Hide the panels'],['V','Your own eyes'],['G','Names of the peaks'],['X','Sit down'],['Q','Drink'],['R','Rest at a camp'],['Z','Pet or call the dogs'],['K','Headlamp'],['T','Weather'],['Y','Time of day'],['H','Fog'],['J','Sound on and off'],['F','Steering help'],['I','Pack and shop'],['M','Map and stops'],['N','All treks'],['Esc','This menu']].map(([k,what])=>'<span><kbd>'+k+'</kbd>'+what+'</span>').join('')+'</span>Click the picture to hold the mouse. The weather and the time stay as you choose.'
+function pause(){if(visit)return atlas();menu('Trek paused',howTo(),[[p.next===stops.length?'Explore base camp':'Resume',()=>{}],['Restart',reset],['Expedition map',atlas],['Choose a trek',chooseTrek],['Trek facts',()=>realTrek()],['Journal',journal],['Rides',rides],['Photo mode'+tip(' (O)',''),takePhotos],[tip('Move the panels','Move the buttons'),()=>desk.open()],['Weather: '+weather[mood.w]+', '+mood.time.toLowerCase()+(hand?'':' (T, Y)'),()=>mood.show(12)],[soundNow()+tip(' (J)',''),()=>{toggleSound();pause()}],['Pack / shop',pack],['Settings',settings]])}
+room=darkroom({renderer,canvas:renderer.domElement,render:()=>render(),draw,resize,sound:()=>effects.cue('shutter')})
+const photo=selfieMode(renderer.domElement,camera,hero,room)
+function takePhotos(){
+ if(peaks.active||photo.active)return
+ if(glass.on)glass.close()
+ keys={};drag=false;stick.release?.();mood.hide();studio.open(firstPerson)
+}
 function exitPhoto(){
+ if(room.busy)return
  photo.close();viewMode()
 }
-$('capture').onclick=()=>photo.save(render)
-$('exitPhoto').onclick=exitPhoto;if(hand)$('exitPhoto').textContent='Exit'
+$('capture').onclick=()=>photo.save()
+$('exitPhoto').onclick=exitPhoto;if(hand){$('exitPhoto').textContent='Exit';$('capture').textContent='Take selfie'}
 onkeydown=e=>{
+ if(desk.on){if(e.code==='Escape'||e.code==='Enter')desk.lock();return}
  if(panel.hidden&&e.code==='KeyH'){
   if(!e.repeat)toggleFog()
   return
@@ -351,15 +406,28 @@ onkeydown=e=>{
   if(e.code==='ArrowDown')photo.adjust(0,-16)
   if(e.repeat)return
   if(e.code==='Escape'||e.code==='KeyP')exitPhoto()
-  if(e.code==='Space'||e.code==='Enter')photo.save(render)
+  if(e.code==='Space'||e.code==='Enter')photo.save()
+  return
+ }
+ if(studio.on){
+  if(e.code==='Space')e.preventDefault()
+  if(e.repeat)return
+  if(e.code==='Escape'||e.code==='KeyO')studio.close()
+  else if(e.code==='Space'||e.code==='Enter')studio.take()
+  else if(e.code==='KeyP'){studio.close();photo.open(yaw)}
+  else if(!mood.key(e.code))keys[e.code]=true
   return
  }
  if(e.repeat)return
  soundOn()
- if(glass.on&&['Escape','KeyB','KeyP','KeyV','KeyM','KeyI','KeyN'].includes(e.code)){glass.close();if(e.code==='Escape')return}
+ if(glass.on&&['Escape','KeyB','KeyP','KeyO','KeyV','KeyM','KeyI','KeyN'].includes(e.code)){glass.close();if(e.code==='Escape')return}
  if(e.code==='Escape'&&c.health>0){if(panel.hidden)pause();else panel.hidden=true;return}
  if(!panel.hidden)return
+ if(e.code==='Enter'&&slip.open)return slip.press()
  if(e.code==='KeyB')return rides()
+ if(e.code==='KeyO')return takePhotos()
+ if(e.code==='KeyJ')return toggleSound()
+ if(e.code==='KeyU'){clearView();note(user.bare?tip('Panels hidden - U brings them back','Panels hidden - Clear view brings them back'):'Panels shown');return}
  if(e.code==='KeyP'){
   keys={};drag=false;photo.open(yaw);folk.tell('photo');return
  }
@@ -405,16 +473,32 @@ function lookThrough(){
  if(ride?machine.v>.4:travelSpeed>2.4)return note('Stop first, then look through the binoculars')
  keys={};stick.release?.();glass.open();effects.cue('case')
 }
+// The small card: the first lesson, and notes about real trekking.
+const slip=slipOfPaper(),teacher=lesson({slip,hand,over(){user.guided=true;persist()}}),advice=advisor({slip,user,save:persist,hand})
+let faced=[0,0]
+function cardsStep(dt){
+ const walking=panel.hidden&&!film.on&&!photo.active&&!studio.on&&!desk.on&&!peaks.active&&!glass.on&&!visit
+ const turned=Math.abs(yaw-faced[0])+Math.abs(pitch-faced[1]);faced=[yaw,pitch]
+ if(teacher.on)return teacher.step(dt,{moved:travelSpeed*dt,turned,ran:travelSpeed>1.4&&(keys.ShiftLeft||keys.ShiftRight||stick.run||stick.far)?dt:0},walking)
+ const far=list=>list.reduce((d,q)=>Math.min(d,Math.hypot(q.x-p.x,q.s-p.s)),99)
+ advice.step(dt,{walking,high:elevation(p.s,floor(p.x,p.s)),reached:p.next,energy,water:c.water,cold:c.cold,fatigue:c.fatigue,strain:c.strain,
+  porters:()=>far(folk.people.filter(m=>m.party.on&&m.party.kind==='porters').map(m=>({x:m.root.position.x,s:-m.root.position.z}))),animals:()=>far(herds.train?.beasts??[])},
+  !folk.talk.busy&&$('toast').hidden&&!mood.open&&p.time>5)
+}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{keys={};drag=false}
 const canvas=renderer.domElement
-const stick=touchPad(code=>code==='full'?note('For full screen on this phone: Share, then Add to Home Screen'):code?onkeydown({code,repeat:false,preventDefault(){}}):soundOn())
+const stick=touchPad(code=>code==='full'?note('For full screen on this phone: Share, then Add to Home Screen'):code==='move'?desk.open():code?onkeydown({code,repeat:false,preventDefault(){}}):soundOn())
+// Where the player wants the buttons and panels.
+const desk=arranging({user,save:persist,changed:now=>stick.fit?.(now)})
+// The camera on its own, for pictures of the trek.
+const studio=photoMode({canvas,camera,floor,blocked:(x,s,camera)=>blocked(x,s,camera),hero,stick,keys:()=>keys,room,selfie:()=>photo.open(yaw),sky:()=>mood.show(12),left(){keys={};mood.hide()}})
 // Fingers on the picture: one looks round, two move the camera nearer or further away.
 const fingers=new Map();let pinch=0
 // On a phone, a tap on the weather opens the choices.
 document.querySelector('.alt').onclick=()=>{soundOn();if(mood.open)mood.hide();else mood.show(12)}
 canvas.onpointerdown=e=>{
- if(photo.active)return
+ if(photo.active||studio.on)return
  if(!panel.hidden)return
  if(e.pointerType==='mouse'&&e.button===0){
   canvas.requestPointerLock?.()?.catch(()=>{})
@@ -426,7 +510,7 @@ canvas.onpointerdown=e=>{
 const lift=e=>{fingers.delete(e.pointerId);pinch=0;if(!fingers.size)drag=false}
 addEventListener('pointerup',lift,true);addEventListener('pointercancel',lift,true)
 document.addEventListener('mousemove',e=>{
- if(hand&&e.sourceCapabilities?.firesTouchEvents||peaks.active||photo.active||!panel.hidden||(!document.pointerLockElement&&e.target!==canvas))return
+ if(hand&&e.sourceCapabilities?.firesTouchEvents||peaks.active||photo.active||studio.on||!panel.hidden||(!document.pointerLockElement&&e.target!==canvas))return
  if(!e.movementX&&!e.movementY)return
  yaw+=e.movementX*.003*glass.feel
  pitch=clamp(pitch+e.movementY*.0026*glass.feel,...tilts())
@@ -444,7 +528,7 @@ canvas.onpointermove=e=>{
  pitch=clamp(pitch+dy*.004*glass.feel,...tilts())
 }
 const tilts=()=>firstPerson||glass.on?[-1.42,1.42]:[-.55,1.1]
-onwheel=e=>{if(glass.on)glass.zoom(Math.exp(-e.deltaY*.0016));else if(panel.hidden&&!peaks.active&&!photo.active&&!firstPerson)zoom=clamp(zoom+e.deltaY*.004,.68,10)}
+onwheel=e=>{if(glass.on)glass.zoom(Math.exp(-e.deltaY*.0016));else if(panel.hidden&&!peaks.active&&!photo.active&&!studio.on&&!firstPerson)zoom=clamp(zoom+e.deltaY*.004,.68,10)}
 // Obstacles sorted into strips along the trail, so only the near ones are checked.
 const strips=new Map()
 for(const o of obstacles)for(let i=Math.floor((o.s-6)/12);i<=Math.floor((o.s+6)/12);i++)strips.set(i,[...strips.get(i)??[],o])
@@ -467,6 +551,8 @@ function offPath(x,s){
  }
  return d
 }
+// Light and sky are known from here on: shaders are built while people, animals and walls are put in place.
+air=outside();horizon(new T.Vector3(p.x,floor(p.x,p.s),-p.s),air,p.time,c.clock);draw.early()
 const walls=solids(scene,floor,offPath,area.trees)
 // Round parts of a body: metres ahead of the middle, radius. The front wheel meets the wall first.
 const bodies=[[[0,.28]],[[.78,.3],[.1,.4],[-.55,.36]],[[.8,.17],[.3,.33],[-.42,.18]],[[.8,.2],[.35,.4],[-.62,.22]]]
@@ -485,7 +571,7 @@ const moment=moments(hero,()=>{effects.cue('drink');effects.cue('ahh');folk.tell
 const water=wading({effects,floor:footing}),sense=feel({effects,hero,snowAt,floor:footing,water})
 // Other people on the trail, and the places they have something to tell about.
 const places=camps.map(c=>({at:c.at,topic:topic(c.name)})).concat(kit?[]:landmarks.map(([at,name])=>({at,topic:topic(name)})))
-const folk=trekkers(scene,hero,{surface:soft,around,spot,nearest,scale,begin:camps[0].at,length:route.finish.at,sites:places,trek,others,beasts:()=>herds.bodies.flatMap(a=>a.bodies.map(b=>({x:b.x,s:b.s,r:.82}))),cue:effects.cue,snowy:()=>snowfall.value>.55,
+const folk=trekkers(scene,hero,{surface:soft,around,spot,nearest,scale,begin:camps[0].at,length:route.finish.at,sites:places,trek,others,beasts:()=>herds.bodies.flatMap(a=>a.bodies.map(b=>({x:b.x,s:b.s,r:.82}))),cue:effects.cue,loud:volume,snowy:()=>snowfall.value>.55,
  // Far from the walker the middle of the path will do.
  settle:(px,ps,x,s)=>Math.hypot(x-p.x,s-p.s)<26?lead(px,ps,x,s,.27):kit?area.confine(px,ps,x,s):[x,s],
  tread(foot,side,far){if(water.land(foot.x,foot.s,footing(foot.x,foot.s),0,0,.6,{far}))return;const snow=snowAt(foot.x,foot.s);if(snow>=0)prints.press('boot',foot.x+.06*Math.sin(foot.yaw),foot.s+.06*Math.cos(foot.yaw),foot.yaw,.8,side<0);if(far<12)effects.cue('step',{far,snow})}})
@@ -800,8 +886,8 @@ function update(dt){
    if(exploring){p.roam=(p.roam??0)+Math.hypot(x-p.x,s-p.s);p.x=x;p.s=s;if(kit)p.at=location.at}
    const reached=!exploring&&advance(p,x,s,location)
    if(reached){
-    if(p.next===stops.length){complete();folk.self('finish',0)}
-    else {folk.self('reached',20);checkpoint();note(reached.name+tip(' reached · R to rest · I for supplies',' reached · Rest here, Bag for supplies'))}
+    if(p.next===stops.length){complete();folk.self('finish',0);count(user.count!==false,'finish',trek)}
+    else {count(user.count!==false,'reach',trek,String(p.next).padStart(2,'0')+' '+reached.name);folk.self('reached',20);checkpoint();note(reached.name+tip(' reached · R to rest · I for supplies',' reached · Rest here, Bag for supplies'))}
    }
   }
   travelSpeed=Math.hypot(p.x-startX,p.s-startS)/dt
@@ -867,13 +953,14 @@ function render(){
  walkers.value[0].set(x,hero.root.position.y,-s,ride?1:.62)
  dogs.pack.forEach((d,i)=>d.here&&walkers.value[i+1]?.set(d.x,hero.root.position.y,-d.s,.5))
  const fov=firstPerson?76+walk.fov:61
- if(!glass.on)updateForest(film.on?film.centre.x:x,film.on?-film.centre.z:s,renderer.getPixelRatio(),c.w)
- if(!photo.active&&!glass.on&&Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}
+ if(!glass.on)updateForest(film.on?film.centre.x:studio.on?studio.x:x,film.on?-film.centre.z:studio.on?studio.s:s,renderer.getPixelRatio(),c.w)
+ if(!photo.active&&!glass.on&&!studio.on&&Math.abs(camera.fov-fov)>.005){camera.fov=fov;camera.updateProjectionMatrix()}
  // Looking through the trekker's eyes, their arms show when they hold or do something.
- const arms=firstPerson&&!photo.active&&(ride>0||moment.down>.02||moment.drinking||!!moment.friend)
+ const arms=firstPerson&&!photo.active&&!studio.on&&(ride>0||moment.down>.02||moment.drinking||!!moment.friend)
  if(!photo.active)hero.root.visible=!glass.on&&(!firstPerson||arms)
  hero.peel.value=arms?moment.drinking?.155:.25:0
  if(photo.active)photo.compose()
+ else if(studio.on){studio.compose();hero.root.visible=studio.who;view.rest()}
  else if(glass.on){
   camera.position.set(x,level+1.72+lift-.74*moment.down,-s)
   const now=performance.now(),target=glass.look(camera,yaw,pitch,Math.min(.1,(now-gazed)/1000),idle>4||moment.down>.5);gazed=now
@@ -941,31 +1028,40 @@ function render(){
  const woods=kit?area.woods(p):T.MathUtils.smoothstep(p.at,2650,4500)*(1-T.MathUtils.smoothstep(p.at,11900,14300))
  scene.fog.density=fogDensity(scene.fog.density);scene.fog.woods=scene.fog.density?woods*.0016:0
  if(clearing<1)scene.fog.density=T.MathUtils.lerp(hazeWas,scene.fog.density,T.MathUtils.smoothstep(clearing,0,1))
- horizon(film.on?film.centre:hero.root.position,air,p.time,c.clock)
+ horizon(film.on?film.centre:studio.on?studio.at:hero.root.position,air,p.time,c.clock)
  const phase=ride===1?stride*3.5/Math.PI:ride===2?stride*2:stride
- effects(p,hero.root.position,air,phase,photo.active||!panel.hidden,ride,travelSpeed,Math.max(kit?area.river(p):0,murmur(x,s)),camera.position,{deep:water.deep,snow:Math.max(0,snowAt(x,s)),wood:snowAt(x,s)<0,wet:wetness.value,rpm:machine.rpm,power:machine.power,woods})
+ effects(p,hero.root.position,air,phase,photo.active||studio.on||!panel.hidden,ride,travelSpeed,Math.max(kit?area.river(p):0,murmur(x,s)),camera.position,{deep:water.deep,snow:Math.max(0,snowAt(x,s)),wood:snowAt(x,s)<0,wet:wetness.value,rpm:machine.rpm,power:machine.power,woods,high:elevation(s,y),hour:c.clock,flags:flagsNear(x,s)})
  scene.userData.flash=effects.flash
- if(drawn)draw(air,p.time,photo.active||!panel.hidden,user.blur!==false&&!glass.on&&(!film.on||!!film.blur))
+ if(drawn)draw(air,p.time,photo.active||studio.on||!panel.hidden,user.blur!==false&&!glass.on&&(!film.on||!!film.blur))
 }
 // Set everything in place once, get the shaders ready, then start.
 let drawn=false
 update(1/90);render()
 // No readings over an empty picture.
 $('height').textContent='';say('Preparing the trail',.84)
+if(ride===1)await placeRide.fetch().catch(()=>{ride=0})
 await draw.prepare()
 soundReady()
+// Subtitles exist by now: everything the player has moved goes to its place.
+desk.apply()
 drawn=true
 // The first pictures still send textures and shadows to the graphics card: do that behind the note.
 for(let i=0;i<3;i++){render();$('height').textContent='';await new Promise(requestAnimationFrame)}
 say('Ready',1)
+// The next visit goes on with this trek.
+if(user.trek!==trek){user.trek=trek;persist()}
+count(user.count!==false,p.next?'continue':'start',trek)
+if(!hand&&!navigator.connection?.saveData)setTimeout(()=>placeRide.fetch().catch(()=>{}),6000)
 // The flight down to the trekker. Links that end in ?play, and players who switched it off, start on the ground.
 const still=new URLSearchParams(location.search).has('play')||user.film===false||matchMedia('(prefers-reduced-motion: reduce)').matches
+// Somebody's first walk: show the controls while they begin.
+if(!new URLSearchParams(location.search).has('play')&&!user.guided&&!user.xp&&p.next===0)teacher.start()
 if(!still)film.start({whole:p.next===0&&p.at-camps[0].at<30,...hereNow()})
 cover.classList.add('gone');setTimeout(()=>cover.remove(),900)
 // The page tells search engines and the tab which trek this is; that can wait until the game runs.
 setTimeout(()=>import('./seo.js').then(m=>m.describe(trek,treks[trek])).catch(error=>console.warn(error)),1500)
 let last=performance.now()
-document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>T</kbd> Weather <kbd>E</kbd> Talk <kbd>N</kbd> Treks <kbd>X</kbd> Sit <kbd>Q</kbd> Drink <kbd>Z</kbd> Dogs <kbd>L</kbd> Binoculars ')
+document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>T</kbd> Weather <kbd>E</kbd> Talk <kbd>N</kbd> Treks <kbd>X</kbd> Sit <kbd>Q</kbd> Drink <kbd>Z</kbd> Dogs <kbd>L</kbd> Look <kbd>O</kbd> Photo <kbd>U</kbd> Hide <kbd>J</kbd> Sound ')
 function hereNow(){
  const goal=stops[p.next]
  return {stop:[...camps].reverse().find(c=>c.at<=p.at+3)?.name??camps[0].name,height:Math.round(elevation(p.s,floor(p.x,p.s))),goal:goal?'Next: '+goal.name:'Explore the base camp'}
@@ -973,16 +1069,20 @@ function hereNow(){
 function frame(now){
  // The first frame can be stamped before the page finished loading.
  const dt=clamp((now-last)/1000,0,.1);last=now
- for(let left=dt;left>1e-8&&panel.hidden&&!peaks.active&&!photo.active;left-=1/90)update(Math.min(left,1/90))
- if(photo.active)dogTime+=dt
- folk.hear(dt,!panel.hidden||peaks.active)
+ for(let left=dt;left>1e-8&&panel.hidden&&!peaks.active&&!photo.active&&!studio.on&&!desk.on;left-=1/90)update(Math.min(left,1/90))
+ if(photo.active&&!room.busy)dogTime+=dt
+ if(studio.on)studio.step(dt)
+ folk.hear(dt,!panel.hidden||peaks.active||studio.on||desk.on)
  if(effects.flash===1)folk.tell('thunder',{every:120})
- wind.value+=dt;clearing=Math.min(1,clearing+dt/2.6)
+ // While a photo is being gathered, not a leaf moves.
+ if(!room.busy)wind.value+=dt
+ clearing=Math.min(1,clearing+dt/2.6)
  updateSnow(peaks.active?0:air.w,dt,air.temp);p.snow=+lying.value.toFixed(3)
  lamps.value+=((air.night||c.clock%24>=17||c.clock%24<6?1:0)-lamps.value)*Math.min(1,dt*.8)
  film.step(dt)
+ cardsStep(dt)
  lamp?.step(dt,dark(),hero,firstPerson?yaw:-hero.root.rotation.y,pitch,firstPerson)
- render();sharpen?.frame(now,renderer.getPixelRatio());requestAnimationFrame(frame)
+ render();if(!room.busy)sharpen?.frame(now,renderer.getPixelRatio());requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
 

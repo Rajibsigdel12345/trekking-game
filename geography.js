@@ -1,12 +1,14 @@
 import data from './data/annapurna.json' with {type:'json'}
 import valley from './data/valley.json' with {type:'json'}
+import {choice} from './choice.js'
 // Metres of Nepal per game unit. People and houses are life-size, one unit to a metre.
 export const scale=4
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,t)=>a+(b-a)*t
 const {track}=data
 const fsModule='node:fs/promises'
-const binary=typeof window==='undefined'
+// Only the mapped trek walks on this map: the others do not wait for it.
+const binary=typeof window!=='undefined'&&(choice.id??'classic')!=='classic'?new Uint8Array(459*651*2):typeof window==='undefined'
  ?await (await import(/* @vite-ignore */ fsModule)).readFile(new URL('./public/corridor.bin',import.meta.url))
  :new Uint8Array(await (await fetch('/corridor.bin')).arrayBuffer())
 if(binary.byteLength!==459*651*2)throw Error('Incomplete corridor DEM')

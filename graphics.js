@@ -4,17 +4,30 @@ import {setWet} from './kit-models.js'
 import {WET,view,flowOn} from './stream.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
-// Film look, shared by every preset: the kit's ACES curve, then a little contrast and colour,
-// with cool shadows and warm lights.
+// Film look, shared by every preset: the kit's ACES curve, then the grading. Light in the middle tones and depth in the
+// darks, clean shade instead of violet, green leaves instead of olive ones, and warmth where the sun falls.
 T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`
 vec3 CustomToneMapping( vec3 color ) {
  vec3 g=pow(ACESFilmicToneMapping(color),vec3(.4545));
  float l=dot(g,vec3(.2126,.7152,.0722));
- // Open shade is blue, but not as blue as a clear sky.
- float cool=max(0.,g.b-max(g.r,g.g))*(1.-smoothstep(.25,.6,l));
- g=mix(vec3(l),g,1.05-min(.56,cool*4.));
- g=mix(g,g*g*(3.-2.*g),.1)*1.02;
- g*=mix(vec3(.995,1.,1.01),vec3(1.02,1.005,.97),smoothstep(.12,.72,l));
+ // Open shade is blue, but not as blue as a clear sky. Strong blue is sky or water and stays.
+ float cool=max(0.,g.b-max(g.r,g.g));
+ // Only the night is exposed longer than one (kit-sky.js): there blue belongs.
+ float night=smoothstep(1.02,1.1,toneMappingExposure);
+ cool*=(1.-smoothstep(.25,.6,l))*(1.-smoothstep(.15,.3,cool))*(1.-night);
+ g=mix(vec3(l),g,1.05-min(.74,cool*6.));
+ // The curve turns deep blue into lilac: back to the blue of a mountain sky.
+ float azure=max(0.,g.b-max(g.r,g.g));g.r-=azure*.34;g.g+=azure*.05;
+ // Violet is what weak red and blue have in common above green. Real flowers and flags are stronger and stay.
+ float violet=max(0.,min(g.r,g.b)-g.g);violet*=1.-smoothstep(.1,.24,violet);g.g+=violet*.8;g.b-=violet*.25;
+ g=pow(clamp(g,0.,1.),vec3(.83));g=mix(g,g*g*(3.-2.*g),.4);
+ l=dot(g,vec3(.2126,.7152,.0722));
+ // Weak colours gain more than strong ones.
+ float much=max(g.r,max(g.g,g.b))-min(g.r,min(g.g,g.b));
+ g=mix(vec3(l),g,1.+.27*(1.-smoothstep(.05,.55,much))*(1.-min(1.,cool*9.)));
+ g*=mix(vec3(1.),vec3(.945,1.025,.92),smoothstep(0.,.1,g.g-max(g.b,g.r*.95)));
+ g*=mix(vec3(.985,1.,1.015),vec3(1.022,1.004,.972),smoothstep(.15,.7,l)*(1.-.75*smoothstep(.72,.95,l)));
+ g*=mix(vec3(1.),vec3(.95,.99,1.05),night);
  return pow(clamp(g,0.,1.),vec3(2.2));
 }`)
 
@@ -315,6 +328,8 @@ export function graphics(renderer,scene,camera){
   // Draw fewer pixels when frames come late, more again when there is time to spare.
   function pace(pixels){
     const now=performance.now(),dt=now-then;then=now
+    // A photo is drawn with every point, however long that takes.
+    if(draw.fine){share=1;asked=0;return}
     if(asked!==pixels){asked=pixels;share=T.MathUtils.clamp(Math.sqrt(1.3e6/pixels),.66,1);ceiling=1;slow=quick=0}
     if(dt>120||document.hidden)return
     slow=slow*.97+(dt>23?.03:0);quick=quick*.985+(dt<17.6?.015:0)
@@ -408,16 +423,54 @@ export function graphics(renderer,scene,camera){
     u.previousVP.value.copy(vp)
     last=time;count++
   }
+  // Every sort of shader is asked for once: a material on a thousand stones needs building one time only.
+  const kinds=new Map();let light=''
+  const order=()=>{
+    let now=String(scene.environment?.mapping)+renderer.shadowMap.enabled
+    scene.traverseVisible(o=>{if(o.isLight)now+=o.type+o.castShadow})
+    if(now!==light){light=now;kinds.clear()}
+    const stamps=new Map(),fresh=o=>{
+      const g=o.geometry?.attributes??{},how=[o.isInstancedMesh,!!o.instanceColor,o.isSkinnedMesh,o.receiveShadow,g.color?.itemSize,Object.keys(g)].join()
+      let wanted=false
+      for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){
+        if(!stamps.has(m))stamps.set(m,m.version+m.customProgramCacheKey())
+        let known=kinds.get(m);if(known?.stamp!==stamps.get(m))kinds.set(m,known={stamp:stamps.get(m),set:new Set()})
+        if(!known.set.has(how)){known.set.add(how);wanted=true}
+      }
+      return wanted
+    }
+    renderer.compile({traverseVisible(){},traverse(see){scene.traverse(o=>{if((o.isMesh||o.isPoints||o.isLine||o.isSprite)&&fresh(o))see(o)})}},camera,scene)
+  }
+  // Call this as soon as the light is set: the browser then builds shaders while the rest of the trek is put together.
+  draw.early=()=>{renderer.setRenderTarget(hdr&&renderer.getPixelRatio()>=1?target:null);order();renderer.setRenderTarget(null)}
+  // While shaders are being built, ask the finished ones for their inputs and hand textures to the graphics card.
+  // Otherwise the first pictures would stand still for that.
+  async function meanwhile(){
+    const end=performance.now()+8000,done=new Set(),textures=new Set()
+    scene.traverseVisible(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const k in m)if(m[k]?.isTexture&&!m[k].isRenderTargetTexture&&m[k].image)textures.add(m[k])})
+    const list=[...textures]
+    for(;;){
+      const start=performance.now(),time=()=>performance.now()-start<14;let waiting=false
+      for(const p of renderer.info.programs)if(!done.has(p)){
+        if(!time()||!p.isReady()){waiting=true;continue}
+        p.getUniforms();p.getAttributes();done.add(p)
+      }
+      while(list.length&&time())renderer.initTexture(list.shift())
+      if(!waiting||start>end)return
+      await new Promise(next=>setTimeout(next,4))
+    }
+  }
   // Have the browser build all shaders side by side before the first picture.
   draw.prepare=async()=>{
+    draw.early()
     renderer.setRenderTarget(hdr&&renderer.getPixelRatio()>=1?target:null)
-    const high=hdr&&renderer.getPixelRatio()>=1,all=[renderer.compileAsync(scene,camera)]
+    const high=hdr&&renderer.getPixelRatio()>=1,all=[]
     const build=(...list)=>{const s=new T.Scene();for(const q of list)s.add(new T.Mesh(q._mesh.geometry,q.material));all.push(renderer.compileAsync(s,camera))}
     if(high)build(airPass,compose,resolve,glow,dry)
     if(scene.userData.lakes)all.push(scene.userData.lakes.prepare(renderer,scene,camera))
     renderer.setRenderTarget(null)
     if(high)build(output)
-    all.push(renderer.compileAsync(front,camera))
+    all.push(renderer.compileAsync(front,camera),meanwhile())
     await Promise.race([Promise.all(all),new Promise(done=>setTimeout(done,8000))])
   }
   return draw

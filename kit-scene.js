@@ -1,6 +1,6 @@
 // Builds a kit trail with the kit's own code (kit/, unchanged) and gives the game
 // its ground, limits and walls. The movement limits follow the kit's player.js.
-import {MeshStandardMaterial,ObjectSpaceNormalMap,MathUtils} from 'three'
+import {MeshStandardMaterial,ObjectSpaceNormalMap,MathUtils,DefaultLoadingManager} from 'three'
 import {World,MODEL_NAMES} from './kit/world.js'
 import {Models} from './kit/models.js'
 import {trail as T,height,pathX,pathY,bridgeAt,bridgeY,smooth,START} from './kit/terrain.js'
@@ -23,15 +23,23 @@ import {cloudSea} from './cloudsea.js'
 import {fields} from './fields.js'
 import {hillside} from './hillside.js'
 import {seat} from './seat.js'
+import {needs} from './kit-needs.js'
+import {strung} from './nature.js'
 
 const detail=scale=>scale<.8?{ground:512,massif:2,plants:190,trees:20,far:130,near:30,treeNear:48}
  :scale<1?{ground:1024,massif:2,plants:300,trees:26,far:200,near:38,treeNear:66}
  :{ground:1024,massif:1,plants:420,trees:30,far:260,near:46,treeNear:88}
 
 export async function kitScene(scene,scale,tell){
- await loadModels(MODEL_NAMES)
+ // The kit asks for the ground and the mountains only when all models are there. Let their pictures come along now.
+ const coming=['forest_floor','grass','meadow','moraine','rock','dirt','paving','snow'].map(n=>T.layers?.[n]??(n==='snow'?null:n)).filter(Boolean).flatMap(n=>[n,n+'_n']).map(n=>[n]).concat(T.far.map(n=>[n,'anonymous'])).map(([n,mode])=>{
+  const i=new Image();if(mode)i.crossOrigin=mode;i.src=DefaultLoadingManager.resolveURL(`${base}textures/${n}.jpg`);return i
+ })
+ await loadModels(needs(T,MODEL_NAMES))
  trekModels(T)
  enrich(T,pathY,pathX)
+ // Where the flags flap in the wind.
+ for(const [a,b] of T.flags??[]){const t=(a[0]+b[0])/2;strung.push([pathX(t)+(a[1]+b[1])/2,t])}
  const models=new Models(base);models.items=library
  const world=new World(scene,models,detail(scale))
  // Only the still water is the kit's; whatever runs or falls comes from kit-water.js.
@@ -43,6 +51,7 @@ export async function kitScene(scene,scale,tell){
   if(performance.now()-paused<250)return
   tell(text);await new Promise(r=>setTimeout(r));paused=performance.now()
  })
+ coming.length=0
  const faces=rim(world,T,{height,pathX}),probe={uniforms:{},vertexShader:'',fragmentShader:''}
  faces?.onBeforeCompile(probe);const rockFace=probe.uniforms.uRock?.value
  // Weather snow settles on the kit ground as it does on the other trek.
@@ -182,6 +191,8 @@ export async function kitScene(scene,scale,tell){
   }
   return [x,s]
  }
+ // Metres from the boards of the nearest log bridge: nothing on them, and a big number far away.
+ const boards=s=>logs.reduce((m,[a,b])=>Math.min(m,Math.max(a-s,s-b,0)),99)
  // How far before its boards the pillars of a bridge begin.
  const pillars=b=>b.model==='long_bridge'?9:b.model==='suspension_bridge'?8:4.5
  function confine(px,ps,nx,ns){
@@ -199,7 +210,9 @@ export async function kitScene(scene,scale,tell){
   }
   s=Math.max(START-20,Math.min(T.walkEnd,s))
   // The last metres lead between the pillars of a bridge, like a funnel, so that nobody stops in front of one of them.
-  const b=bridgeAt(s,16),before=b?Math.max(b.t0-s,s-b.t0-b.length,0):99,from=b?pillars(b):0,lead=.42+Math.max(0,before-from)*.6
+  const b=bridgeAt(s,16),before=b?Math.max(b.t0-s,s-b.t0-b.length,0):99,from=b?pillars(b):0,off=boards(s)
+  // A log bridge has rails: nobody steps off it into the brook, and one comes to it between its posts.
+  const lead=Math.min(.42+Math.max(0,before-from)*.6,.72+off*.6)
   const middle=b?pathX(s)+(pathX(b.t0+b.length/2)-pathX(s))*(1-smooth(from,from+6,before)):pathX(s)
   // Whoever comes from further out is led in as he walks, never pulled.
   const ease=Math.abs(px-middle)-Math.hypot(nx-px,ns-ps)*.8,room=Math.max(lead,ease),right=Math.min(T.rightRoom(s),room),left=Math.min(T.sideRoom(s),room)

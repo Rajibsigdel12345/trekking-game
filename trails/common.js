@@ -6,7 +6,7 @@ import {roomFor} from '../fallwall.js'
 export {smooth,line,lerp,fbm,zone,clamp}
 
 // Length along the path and depth of the houses, as in kit/world.js.
-const size={house_a:[8.7,7.4],house_b:[7.1,7],house_c:[10.9,7.6],lodge_blue:[14.6,7.1],lodge_teal:[9.6,7.1],lodge_red:[16.6,7.1],hut_wood:[7.8,4.4],tea_stall:[4,3],stone_lodge:[11,6.2],tin_toilet:[2.4,1.8],
+const size={house_a:[8.7,7.4],house_b:[7.1,7],house_c:[10.9,7.6],lodge_blue:[14.6,7.1],lodge_teal:[9.6,7.1],lodge_red:[16.6,7.1],hut_wood:[7.8,4.4],tea_stall:[4,3],stone_lodge:[11,10.4],tin_toilet:[2.4,1.8],
  khangsar_a:[9,7],khangsar_b:[7.5,6.5],khangsar_c:[11.5,7],gumba:[14,8.5],lodge_green:[12.4,5.4],lodge_glass_blue:[16.4,6.6],lodge_glass_pink:[13.4,6.6],lodge_glass_gold:[11.4,6.6],stone_hall:[11.5,4.4]}
 // Houses in a row on one side (1 right, -1 left) or both, facing the path. far: how much further back the row stands.
 export function street(t0,t1,kinds,{sides=[-1,1],gap=2.2,far=0,free=[]}={}){
@@ -83,6 +83,8 @@ export function trek(o){
   sideRoom:t=>wide(t)>.6?5.2:terrace(t)>.5?1.6:swap(t)>.5?5:2.4,rightRoom:t=>wide(t)>.6?5.2:terrace(t)>.5?3:swap(t)>.5?2.4:6
  }
  delete o.river
+ // River boulders are strewn over a whole gully: none of them on the path, and none on the boards of a bridge.
+ if(o.boulders){const {boulderFree}=o;o.boulderFree=(t,d)=>!!boulderFree?.(t,d)||Math.abs(d)<(logs.some(a=>t>a-4&&t<a+11.4)?4.6:3.6)}
  // No steps and no ferns on the boards of a log bridge.
  if(logs.length){const {bare}=o;o.gaps=[...o.gaps??[],...logs.map(t=>[t-1.1,t+8.5])];o.bare=(t,d)=>!!bare?.(t,d)||Math.abs(d)<1.7&&logs.some(a=>t>a-1.1&&t<a+8.5)}
  // Nothing wild grows in a field, a low wall stands in front of it, and nobody walks through the crops.

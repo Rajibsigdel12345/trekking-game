@@ -10,3 +10,9 @@ Everest Base Camp, Mardi Himal, Manaslu, Shey Phoksundo and Langtang, and the mo
 Materials from Poly Haven (CC0). Architecture and plants beside the path are illustrative.
 
 Photo-real ground, wall, bark and plant textures in public/trail/textures (forest_floor, grass, meadow, moraine, rock, dirt, paving, wall_dry, wall_house, timber, bark_moss, bark_pine, fern_frond, rhodo_spray, bamboo_spray, grass_tuft, tussock, fir_branch, pine_branch, bb_*): generated with Google Flow, prepared by build-textures.py.
+
+Sounds of the land in public/sound (cut, filtered and made into loops for the game):
+flags.mp3: "AMB-Flags against strong wind facing river,Nepal.wav" by soundandmelodies, recorded at Kagbeni, Nepal. CC0 1.0. https://freesound.org/people/soundandmelodies/sounds/643411/
+birds.mp3: "AMB - Birds, Plane, Insects, Gentle wind in Sailung, Dolakha, Nepal" by soundandmelodies. CC0 1.0. https://freesound.org/people/soundandmelodies/sounds/818473/
+cicadas.mp3: Himalayan nature sounds by kevp888 (Kevin Luce), www.freesound.org, recorded in Sikkim, India. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). https://freesound.org/people/kevp888/sounds/440229/
+All other sounds (wind, river, rain, steps, bells, animals, voices) are made by the game itself.
