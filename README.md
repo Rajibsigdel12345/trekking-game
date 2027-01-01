@@ -74,7 +74,7 @@ To play on a phone in the same Wi-Fi, run npm run dev -- --port 5174 --host and 
 
 ## Name, pictures and search engines
 
-seo.js sets title, description and sharing picture for every trek with react-helmet. index.html has the same for readers without JavaScript. Set SITE_URL when building (for example SITE_URL=https://example.com npm run build) so that the addresses in the page head, robots.txt and sitemap.xml are complete.
+index.html supplies the shared SEO metadata and VideoGame structured data. seo.js updates the browser title and descriptions when a trek loads. The canonical URL and sitemap point to the landing page. Set SITE_URL to the production origin when building outside Netlify. On Netlify the build also accepts its URL variable.
 
 pages.js writes a plain page for every trek (/treks/ and /treks/<name>/, names in treks.js): what one walks past, the stops, the real facts and two pictures from the game in public/trail/images/walk. The build writes them together with robots.txt and sitemap.xml; npm run dev serves them on the spot. On Netlify the address of the site comes from its own variable URL, so nothing has to be set. Anywhere else set SITE_URL.
 
@@ -174,3 +174,7 @@ Run npm.cmd test and npm.cmd run build. With Vite running at http://localhost:51
 
 
 
+
+## Google Analytics
+
+Set GA_MEASUREMENT_ID in Netlify's production build environment to the G- ID from the TrekQuest Google Analytics 4 web data stream. Redeploy and open the production site, then check Reports > Realtime in Google Analytics. The tag records page views and is omitted when the ID is absent, in the Vite dev server, and on Netlify previews.

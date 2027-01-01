@@ -179,3 +179,8 @@ body:is(.shooting,.filming,.studio,.arranging,.glassing)>#tip{display:none}
 /* The trek passport: three stamps in a row. */
 .passport{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px;margin:16px 0;text-align:center}.passport>span{display:block}.passport svg{display:block;width:min(128px,88%);margin:0 auto 6px}.passport b{display:block;font-size:13.5px;color:#fff}.passport span span{display:block;font-size:12px;color:#aebbc6}.passport .not{opacity:.6}.passport .not svg{color:#9fb0bd}
 @media(max-height:490px){.passport{grid-template-columns:repeat(5,1fr)}}
+
+.nl-badge,
+iframe#nl-badge-frame {
+  display: none !important;
+}
