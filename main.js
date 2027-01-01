@@ -963,7 +963,7 @@ const still=new URLSearchParams(location.search).has('play')||user.film===false|
 if(!still)film.start({whole:p.next===0&&p.at-camps[0].at<30,...hereNow()})
 cover.classList.add('gone');setTimeout(()=>cover.remove(),900)
 // The page tells search engines and the tab which trek this is; that can wait until the game runs.
-setTimeout(()=>import('./seo.js').then(m=>m.describe(trek,treks[trek])).catch(error=>console.warn(error)),1500)
+setTimeout(()=>import('./seo.js').then(m=>m.describe(treks[trek])).catch(error=>console.warn(error)),1500)
 let last=performance.now()
 document.querySelector('footer').insertAdjacentHTML('afterbegin','<kbd>T</kbd> Weather <kbd>E</kbd> Talk <kbd>N</kbd> Treks <kbd>X</kbd> Sit <kbd>Q</kbd> Drink <kbd>Z</kbd> Dogs <kbd>L</kbd> Binoculars ')
 function hereNow(){
