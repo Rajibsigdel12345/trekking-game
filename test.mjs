@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {fresh,advance,stops,route,trail,nearest,camps,point} from './game.js'
 import {span,terrain} from './geography.js'
 import {initial,routes,rank,reward,save,read} from './campaign.js'
+import {tumble,flooded} from './stream.js'
+import {wading,depth,tooDeep} from './wade.js'
+import {climate,slab} from './stone.js'
 test('mapped trek follows the valley and turns west into the sanctuary',()=>{
  const p=fresh(),passed=[]
  for(const t of trail){
@@ -146,5 +149,59 @@ test('planted feet do not slide in any pace',()=>{
    if(i>200)d.feet.forEach((f,k)=>assert.ok(Math.abs(f.s-d.s+spec.feet[k].z)<1.6,'foot stays near its shoulder'))
   }
   assert.ok(steps>20)
+ }
+})
+test('steep water comes down in pools and drops, never uphill',()=>{
+ const points=Array.from({length:120},(_,i)=>({x:Math.sin(i*.1),s:i*.6,y:40-i*.3,half:1})),{points:way,drops}=tumble(points)
+ assert.ok(drops.length>8);assert.ok(drops.every(d=>d.fall>.2))
+ for(let i=1;i<way.length;i++)assert.ok(way[i].y<=way[i-1].y+1e-6,'rises at '+i)
+ const level=way.filter((q,i)=>i&&way[i-1].y-q.y<.02).length;assert.ok(level>way.length*.3,'has calm pools')
+ // Down to the last pool, which the next stream or river takes over.
+ assert.ok(Math.abs(way[0].y-40)<1&&way.at(-1).y<6)
+})
+test('water wets legs up to its surface, slows them, and they dry again',()=>{
+ for(let x=-3;x<=3;x+=.4)for(let s=-3;s<=3;s+=.4)flooded(x,s,1)
+ assert.ok(Math.abs(depth(0,0,.6)-.4)<1e-9);assert.equal(depth(0,0,1.2),0);assert.equal(depth(50,50,0),0)
+ assert.equal(tooDeep(0,0,.6),false);assert.equal(tooDeep(0,0,0),true);assert.equal(tooDeep(0,0,.4,1),true);assert.equal(tooDeep(0,0,.4,3),false)
+ const cues=[],puffs=[],w=wading({effects:{puff:(...a)=>puffs.push(a),cue:n=>cues.push(n)},floor:()=>.6})
+ assert.equal(w.land(0,0,.6,0,1,1),true);assert.equal(w.land(50,50,0),false);assert.deepEqual(cues,['splash']);assert.ok(puffs.length)
+ for(let i=0;i<60;i++)w.step(1/60,{x:0,s:0,y:.6,sunny:true})
+ assert.ok(w.self.how>.99&&w.self.to>.4&&w.self.to<.5);assert.ok(w.drag<.9&&w.drag>.4)
+ for(let i=0;i<120*30;i++)w.step(1/30,{x:50,s:50,y:0,sunny:true})
+ assert.ok(w.self.how<.05);assert.equal(w.drag,1)
+ // A dog that was in the water shakes itself.
+ const dog={here:true,x:0,s:0,model:{size:1}}
+ w.step(1/30,{x:50,s:50,y:0,pack:[dog]});assert.ok(dog.wet.how>0)
+ dog.x=50;dog.s=50;for(let i=0;i<40;i++)w.step(1/30,{x:50,s:50,y:0,pack:[dog]})
+ assert.ok(dog.shake>0);assert.ok(cues.includes('shake'))
+})
+test('stone takes after its place: moss by water and in woods, lichen and granite up high',()=>{
+ const at=climate({forest:x=>x<-200?1:0,metres:y=>1500+y*10,rock:h=>h<3000?[.5,.4,.1,0]:[.1,.1,.1,.7]})
+ const mean=(x0,y,s0)=>{const sum=[0,0,0],kinds=[0,0,0,0];for(let i=0;i<400;i++){const v=at(x0+i%20*1.3,y,s0+Math.floor(i/20)*1.3);kinds[Math.floor(v[0])]++;sum[0]+=v[0]%1;sum[1]+=v[1];sum[2]+=v[2]}return {moss:sum[0]/400,damp:sum[1]/400,lichen:sum[2]/400,kinds}}
+ const open=mean(300,0,300),wood=mean(-400,0,300),high=mean(300,250,300)
+ assert.ok(wood.moss>open.moss+.2);assert.ok(high.lichen>open.lichen+.4&&high.moss<.15);assert.ok(high.kinds[3]>180&&open.kinds[3]===0)
+ for(let x=600;x<612;x+=.4)for(let s=600;s<612;s+=.4)flooded(x,s,0)
+ let damp=0,moss=0;for(let i=0;i<100;i++){const v=at(601+i%10,.1,601+Math.floor(i/10));damp+=v[1]/100;moss+=v[0]%1/100}
+ assert.ok(damp>.8&&moss>open.moss+.3)
+ // A slab can lie where the kit's slabs lay.
+ for(const seed of [37,848,1659]){const g=slab(seed);g.computeBoundingBox();const {min,max}=g.boundingBox;assert.ok(max.x>.45&&max.x<.56&&max.z<.6&&max.y<.07&&min.y>-.16);assert.ok(g.index.count/3<260);assert.ok(!g.attributes.normal.array.some(Number.isNaN))}
+})
+import {crisp} from './crisp.js'
+test('a phone starts fairly sharp, gets finer when quick and coarser when slow, not while loading',()=>{
+  globalThis.document??={hidden:false};globalThis.devicePixelRatio=3
+  const run=(ratio,...parts)=>{const seen=[],c=crisp(k=>seen.push(k)),first=c.reset(ratio);let now=1000;for(const [ms,seconds] of parts)for(let t=0;t<seconds*1000;t+=ms){now+=ms;c.frame(now,ratio)}return [first,...seen]}
+  assert.deepEqual(run(.65,[16.7,20]),[1.3,1.7,2.2],'a quick phone')
+  assert.deepEqual(run(.65,[22,30]),[1.3],'a middling phone keeps its start')
+  assert.deepEqual(run(.65,[40,30]),[1.3,1],'a slow phone steps back once')
+  assert.deepEqual(run(.65,[60,4],[22,20]),[1.3],'loading does not count')
+  assert.deepEqual(run(.65,[16.7,9.5],[40,1.4],[16.7,30]),[1.3,1.7,1.3],'what was too much is not tried again')
+  assert.deepEqual(run(1,[16.7,20]),[1],'High is left alone')
+})
+import {addTrail,useTrail,pathX} from './kit/terrain.js'
+test('on every trek the path runs straight on to its hanging bridges, between the pillars',async()=>{
+ for(const id of ['south','north','tilicho','ebc','manaslu','phoksundo','langtang']){
+  if(!['south','north','tilicho'].includes(id))addTrail(id,()=>import('./trails/'+id+'.js'))
+  const {BRIDGES}=await useTrail(id);assert.ok(BRIDGES.length,id)
+  for(const b of BRIDGES)for(const t of [-6,-4,-2,0,b.length/4,b.length/2,b.length,b.length+2,b.length+4])assert.ok(Math.abs(pathX(b.t0+t)-pathX(b.t0+b.length/2))<.3,id+' bridge '+b.t0+' at '+t)
  }
 })

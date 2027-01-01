@@ -19,7 +19,7 @@ try{
    return renderer.domElement.toDataURL('image/jpeg',.89)
   }`})
  })
- await page.goto('http://localhost:5173',{timeout:90000})
+ await page.goto('http://localhost:5173/?play',{timeout:90000})
  await page.waitForFunction(()=>!!window.inspectTerrain,null,{timeout:90000})
  for(const args of [[0,null,.17],[335,null,.32],[1330,.98,.25],[7500,null,.17],[10850,-.54,-.45],[2025,null,.18],[11470,1.6,.08],[13490,-.34,.04],[405,.06,.06],[14800,null,.03],[20700,-.96,-.14],[20850,-1.38,-.08],[-1],[-2],[-3]]){
   if(args[0]===20700){

@@ -1,22 +1,31 @@
 import {mapped,features} from './mapped.js'
-import {streams} from './stream.js'
+import {streams,tumble} from './stream.js'
+import {shore} from './shore.js'
+import {footbridge,room} from './spans.js'
 import {matrix,parts,foundation} from './kit-models.js'
 import {terrain} from './geography.js'
 import * as T from 'three'
 import {point,bearing,nearest,datum,span,scale} from './classic.js'
 
 const decks=new Map()
+const lay=t=>{for(let u=Math.floor(t.x-2);u<=t.x+2;u++)for(let v=Math.floor(t.s-2);v<=t.s+2;v++){const k=key(u,v);if(!decks.has(k))decks.set(k,[]);decks.get(k).push(t)}}
 // Lodge by stretch, after photographs: blue roofs at Bamboo, Himalaya and MBC, red at ABC. Model, width, half length.
 export const roof=at=>at>20000?['lodge_red',.68,5.7]:at>17500||at>12000&&at<14000||at>7000&&at<9000?['lodge_blue',.6,4.5]:['lodge_teal',.82,4]
-// Water level of a mapped pond in metres, just under the path beside it.
-export const pondLevel=(x,s)=>nearest(x,s).h-2.4
+// Mapped ponds. The map gives the place; the lake lies along the path, a few steps from it, its water just under
+// the trail (level in metres), twice as long as wide.
+export const tarns=features.ponds.map(([px,ps,size])=>{
+ const q=nearest(px,ps),a=bearing(point(q.at-16),point(q.at+16)),ux=Math.sin(a),us=Math.cos(a),side=Math.sign((px-q.x)*us-(ps-q.s)*ux)||1
+ const long=Math.max(15,size*2),wide=long*.6,off=side*(wide+2.4)
+ return {x:q.x+us*off,s:q.s-ux*off,ux,us,long,wide,level:q.h-2.4,reach:long*1.16}
+})
+// How far out in a pond a place lies: less than 1 is water. Shores are never round.
+export function shoreAt(L,x,s){const u=((x-L.x)*L.ux+(s-L.s)*L.us)/L.long,v=((x-L.x)*L.us-(s-L.s)*L.ux)/L.wide,a=Math.atan2(v,u);return Math.hypot(u,v)*(1+.07*Math.sin(3*a+1)+.05*Math.sin(5*a+2))}
 export function pondAt(x,s,h,d){
- for(const [px,ps,size] of features.ponds){
-  const r=size*.8,away=Math.hypot(x-px,s-ps)
-  if(away>r+9)continue
-  const level=pondLevel(px,ps),rim=Math.max(h,level+1.6)
-  const shaped=T.MathUtils.lerp(T.MathUtils.lerp(level-5,rim,T.MathUtils.smoothstep(away,r-2,r+2)),h,T.MathUtils.smoothstep(away,r+4,r+9))
-  h=T.MathUtils.lerp(h,shaped,T.MathUtils.smoothstep(d,1.35,3))
+ const {smoothstep,lerp}=T.MathUtils
+ for(const L of tarns){
+  const away=Math.hypot(x-L.x,s-L.s);if(away>L.reach+9)continue
+  const e=shoreAt(L,x,s),bed=lerp(L.level-8,L.level+1.3,smoothstep(e,.25,1.1)),shaped=lerp(bed,Math.max(h,L.level+1.4),smoothstep(e,1.04,1.24))
+  h=lerp(h,lerp(shaped,h,smoothstep(away,L.reach+1,L.reach+9)),smoothstep(d,1.35,3))
  }
  return h
 }
@@ -25,11 +34,14 @@ const key=(x,s)=>Math.floor(x)+4096*Math.floor(s)
 // an adjacent cliff. Store the channel only within a few metres of the banks.
 const beds=new Map(),riverCells=new Set()
 export const riverCell=(x,s)=>riverCells.has(key(x,s))
-// Where a bridge or stepping stones carry the path, the bed runs on underneath. The banks under
+// Where a bridge carries the path, the bed runs on underneath. The banks under
 // both deck ends stay whole: ground is drawn in metre steps, so a cut there would open a hole in the path.
 const crossings=[...features.bridges.filter(([a,b])=>b-a<70),...features.fords]
 // How far a place lies in a stream bed, 0 to 1: there the water has washed the ground down to pebbles.
-export const washed=(x,s)=>{const b=beds.get(key(x,s));return b?1-T.MathUtils.smoothstep(b.distance,b.width,b.reach):0}
+export const washed=(x,s)=>{
+ const b=beds.get(key(x,s)),L=tarns.find(L=>Math.hypot(x-L.x,s-L.s)<L.reach+3)
+ return Math.max(b?1-T.MathUtils.smoothstep(b.distance,b.width,b.reach):0,L?1-T.MathUtils.smoothstep(shoreAt(L,x,s),1.02,1.3):0)
+}
 // Whether a building of this radius would stand clear of the streams.
 export function dry(x,s,r){
  for(let u=-r;u<=r;u+=.5)for(let v=-r;v<=r;v+=.5){
@@ -43,7 +55,10 @@ export function bedAt(x,s,h,d,at){
  if(!bed)return h
  const cut=T.MathUtils.smoothstep(bed.distance,bed.width,bed.reach)
  const open=crossings.some(([a,b])=>at>a+5&&at<b-5)?1:bed.reach<6?T.MathUtils.smoothstep(d,1.9,3):T.MathUtils.smoothstep(d,1.35,2.35)
- return T.MathUtils.lerp(h,Math.min(h,bed.h-(bed.side?1.5:3)),(1-cut)*open)
+ const cutIn=T.MathUtils.lerp(h,Math.min(h,bed.h-(bed.side?1.5:3)),(1-cut)*open)
+ // Where the slope falls away beside the water, a bank of stones holds it in.
+ const edge=bed.width*1.3+.35
+ return bed.distance<edge?cutIn:Math.max(cutIn,T.MathUtils.lerp(cutIn,bed.h+Math.min(1.2,bed.level-bed.h+.6),open*T.MathUtils.smoothstep(bed.distance,edge,edge+.5)*(1-T.MathUtils.smoothstep(bed.distance,bed.reach-.35,bed.reach))))
 }
 function channel(line,w){
  // Maps draw side streams straight. On the ground they wander, except where the path crosses.
@@ -81,19 +96,26 @@ function channel(line,w){
   t.h=level
  }
  for(let i=samples.length-2;i>=0;i--)samples[i].h=Math.min(samples[i].h,samples[i+1].h+(w?9:2.6))
+ // Steep water comes down in pools and falls. The ground gets the same steps.
+ {
+  const y=h=>(h-datum)/scale,{points,bed,level,drops}=tumble(samples.map(t=>({x:t.x,s:t.s,y:y(t.h),half:t.width*1.3+.35})),{calm:q=>nearest(q.x,q.s).distance<2.2,most:w?3.4:2.6})
+  samples.forEach((t,i)=>{t.h=bed[i]*scale+datum;t.level=level[i]*scale+datum});Object.assign(samples,{points,drops})
+ }
  for(const t of samples){
-  const {x,s,h,width}=t
+  const {x,s,h,width,level}=t
   const reach=w?w+1.9:6,near=w?reach:8
   for(const u of [x-near,x,x+near])for(const v of [s-near,s,s+near])riverCells.add(key(Math.floor(u/8)*8,Math.floor(v/8)*8))
   for(let u=Math.ceil(x-reach);u<=x+reach;u++)for(let v=Math.ceil(s-reach);v<=s+reach;v++){
    const distance=Math.hypot(u-x,v-s),id=key(u,v)
-   if(distance<reach&&distance<(beds.get(id)?.distance??Infinity))beds.set(id,{distance,h,width,reach,side:!!w})
+   if(distance<reach&&distance<(beds.get(id)?.distance??Infinity))beds.set(id,{distance,h,width,reach,level,side:!!w})
   }
  }
  return samples
 }
 // The Modi Khola carries glacier silt; the side streams run clear.
 const channels=[...features.rivers.map(line=>({silt:1,line:channel(line)})),...features.streams.map(({w,line})=>({silt:.12,line:channel(line,w)}))]
+// Boards underfoot.
+export const onWood=(x,s)=>(decks.get(key(x,s))??[]).some(t=>{const dx=x-t.x,ds=s-t.s;return t.wood&&Math.abs(dx*t.cos-ds*t.sin)<t.w&&Math.abs(dx*t.sin+ds*t.cos)<t.d})
 export function footingHeight(x,s,ground){
  let h=ground(x,s)
  for(const t of decks.get(key(x,s))??[]){
@@ -103,90 +125,73 @@ export function footingHeight(x,s,ground){
  return h
 }
 export function trailWorks(scene,ground,box,put,rnd){
- for(const [start,end] of [[0,192],...features.stairs,...features.bridges,...features.fords]){
+ // The mapped fords cross gullies too deep for stepping stones: they get a bridge as well.
+ for(const [start,end] of crossings){
+  const rest=at=>{const p=point(at);return ground(p.x,p.s)+.06},from=start-3,to=end+3,low=rest(from),high=rest(to),n=Math.ceil((to-from)/scale/.25),line=[]
+  for(let i=0;i<=n;i++){
+   const u=i/n,p=point(from+(to-from)*u),near=Math.min(u,1-u)*(to-from)/scale
+   // Up a little in the middle, and never under the banks at its ends.
+   line.push({x:p.x,s:p.s,y:Math.max(T.MathUtils.lerp(low,high,u)+.14*Math.sin(Math.PI*u),near<1.6?ground(p.x,p.s)+.05:-Infinity)})
+  }
+  for(let k=0;k<6;k++)for(let i=1;i<n;i++)line[i].y=Math.max(line[i].y,(line[i-1].y+line[i+1].y)/2)
+  const half=room(line);footbridge(scene,line,{half,ground,seed:start})
+  for(let i=0;i<n;i++){const a=line[i],b=line[i+1],w=bearing(a,b);lay({x:(a.x+b.x)/2,s:(a.s+b.s)/2,sin:Math.sin(w),cos:Math.cos(w),y:(a.y+b.y)/2,w:half+.2,wood:true,d:Math.hypot(b.x-a.x,b.s-a.s)*.56})}
+ }
+ for(const [start,end] of [[0,192],...features.stairs,...features.bridges.filter(([a,b])=>a===1368||b-a>70)]){
   // Suspension bridges: Chhomrong Khola and the long one below Jhinu.
   const hung=start===1368||!!span(start+1)
-  const bridge=features.bridges.some(([a])=>a===start),ford=features.fords.some(([a])=>a===start)
-  const count=Math.ceil((end-start)/scale/(bridge?.24:ford?.8:.51))
+  const count=Math.ceil((end-start)/scale/(hung?.24:.51))
   const step=(end-start)/count
-  // Decks rest on the ground as drawn, which near a camp is levelled.
-  const bank=at=>{const p=point(at);return ground(p.x,p.s)}
   for(let i=0;i<count;i++){
    const at=start+(i+.5)*step
-   // Tight switchbacks occupy less than one slab at game scale.
-   // Use the chord for the last short flight above Chhomrong Khola.
-   const tight=at>=1290&&at<1368
-   const a=point(1290),b=point(1368),f=(at-1290)/78
-   const {x,s}=tight?{x:a.x+(b.x-a.x)*f,s:a.s+(b.s-a.s)*f}:point(at)
-   const angle=tight?bearing(a,b):bearing(point(at-8),point(at+8))
+   const {x,s}=point(at),angle=bearing(point(at-8),point(at+8))
    const sin=Math.sin(angle),cos=Math.cos(angle)
    const corner=Math.hypot(point(at+8).x-point(at-8).x,point(at+8).s-point(at-8).s)
-   const w=tight?.88:bridge||ford?.99:(1.04+rnd()*.15)*T.MathUtils.clamp(corner*.29,.58,1)
+   const w=hung?.99:(1.04+rnd()*.15)*T.MathUtils.clamp(corner*.29,.58,1)
    const d=step/scale*.54
-   const y=hung||bridge||ford?(hung?(point(at).h-datum)/scale:T.MathUtils.lerp(bank(start-3),bank(end+3),(i+.5)/count))+(ford?.1:.22):ground(x,s)+.11
-   const t={x,s,sin,cos,y,w,d}
+   const y=hung?(point(at).h-datum)/scale+.22:ground(x,s)+.11
+   const t={x,s,sin,cos,y,w,d,wood:hung}
    const climb=hung?(point(at+8).h-point(at-8).h)/16:0
-   for(let u=Math.floor(x-2);u<=x+2;u++)for(let v=Math.floor(s-2);v<=s+2;v++){
-    const k=key(u,v)
-    if(!decks.has(k))decks.set(k,[])
-    decks.get(k).push(t)
-   }
-   if(ford){
-    // Stepping stones stand on the bed, with the water between them.
-    const low=Math.min(...[-1,0,1].flatMap(u=>[-1,1].map(v=>ground(x+u*.8,s+v*.4))),y-.3)-.3
-    box('drystone',x,(y+low)/2,s,1.55+rnd()*.4,y-low,.62,-angle+(rnd()-.5)*.2)
-   }else if(bridge){
-    // Dry stone abutments hold up both ends.
-    if(!hung&&(i===0||i===count-1))box('drystone',x,y-1.35,s,2.5,2.3,.9,-angle)
-    // Logs across the forest streams, steel gratings in the gorge. Neither has rails.
-    const steel=at>13000&&!hung
-    box(steel?'steel':'timber',x,y-.1,s,2*w,.2,2*d*(hung?1:steel?.72:.86),-angle)
+   lay(t)
+   if(hung){
+    box('deck',x,y-.1,s,2*w,.2,2*d,-angle)
     for(const side of [-1,1]){
      const X=x+side*cos*w,S=s-side*sin*w
-     if(hung){
-      // Main cables rise from mid-span to the kit's portal towers.
-      const t=(i+.5)/count,h=1.25+2.95*(2*t-1)**2,slope=Math.atan(11.8*(2*t-1)/(count*step/scale)+climb)
-      box('steel',X,y+h,S,.06,.06,(2*d+.05)/Math.cos(slope),-angle,0,slope)
-      if(i%2===0)box('steel',X,y+h/2,S,.018,h,.018)
-     }
-     if(hung)for(const h of [.43,.98])box('steel',X,y+h,S,.03,.03,2*d+.14,-angle,0,Math.atan(climb))
-     else box(steel?'red':'timber',X,y-.03,S,steel?.09:.26,steel?.2:.26,2*d+.1,-angle)
+     // Main cables rise from mid-span to the kit's portal towers.
+     const t=(i+.5)/count,h=1.25+2.95*(2*t-1)**2,slope=Math.atan(11.8*(2*t-1)/(count*step/scale)+climb)
+     box('steel',X,y+h,S,.06,.06,(2*d+.05)/Math.cos(slope),-angle,0,slope)
+     if(i%2===0)box('steel',X,y+h/2,S,.018,h,.018)
+     for(const h of [.43,.98])box('steel',X,y+h,S,.03,.03,2*d+.14,-angle,0,Math.atan(climb))
+     box('timber',X,y-.03,S,.26,.26,2*d+.1,-angle)
     }
-   }else{
-    const split=(rnd()-.5)*w
-    for(const side of [-1,1]){
-     const a=(split+side*w)/2
-     // Kit slabs sit exactly on the walkable step.
-     const wide=Math.abs(side*w-split)-.015,pick='abcd'[Math.floor(4*rnd())]
-     // Elsewhere wayside.js draws level kit steps on these walkable decks.
-     if(tight)put('slab_'+pick,matrix(x+a*cos,y-.055*2.2,s-a*sin,-angle,wide,2.2,d*1.89),110)
-    }
+   }else for(let k=3;k--;)rnd()
+   // wayside.js draws level kit steps on these walkable decks.
+  }
+  if(hung){
+   towers([start,1],[end,-1])
+   // Two wooden steps up to the boards at each end: the ground there lies a little lower.
+   for(const [edge,way] of [[start,-1],[end,1]])for(const [out,low] of [[.22,.13],[.62,.27]]){
+    const {x,s}=point(edge+way*out*scale),angle=bearing(point(edge-8),point(edge+8)),y=(point(edge).h-datum)/scale+.22-low
+    lay({x,s,sin:Math.sin(angle),cos:Math.cos(angle),y,w:.99,d:.24,wood:true})
+    box('deck',x,y-.1,s,1.98,.2,.44,-angle)
    }
   }
-  if(hung)towers(point(start),point(end))
  }
+ // Stones placed after this keep the places they always had.
+ for(const [a,b] of features.fords)for(let n=2*Math.ceil((b-a)/scale/.8);n--;)rnd()
 
  // The water lies a little wider than its bed, so that the banks draw its edge.
- streams(scene,channels.map(({silt,line})=>({silt,points:line.map(({x,s,h,width})=>({x,s,y:(h-datum)/scale,half:width*1.3+.35}))})))
+ streams(scene,channels.map(({silt,line})=>({silt,free:true,points:line.points})))
 
- // Boulders the stream has washed bare: in the water, and along its edge. Own random numbers, so nothing else moves.
+ // Own random numbers, so nothing else moves.
  let seed=6151
  const r=()=>(seed=seed*16807%2147483647)/2147483647
- for(const {silt,line} of channels)if(silt<1){
-  let gap=0
-  for(let i=2;i<line.length-2;i++){
-   const q=line[i],near=nearest(q.x,q.s).distance;gap-=.8
-   if(gap>0||near<3.4||near>70)continue
-   gap=.9+r()*2.6+near*.03
-   const dx=line[i+2].x-line[i-2].x,ds=line[i+2].s-line[i-2].s,l=Math.hypot(dx,ds)||1
-   const side=(r()<.5?-1:1)*(r()<.35?r()*.5:.75+r()*.6)*q.width*1.25,X=q.x+ds/l*side,S=q.s-dx/l*side,size=.22+r()*r()*.75
-   put('boulder_'+'abc'[Math.floor(r()*3)],matrix(X,Math.max(ground(X,S),(q.h-datum)/scale-.45)-size*.12,S,r()*6.28,size,size*(.75+r()*.4),size),120)
-  }
- }
+ for(const {silt,line} of channels)shore(put,ground,silt<1?line:{points:[],drops:line.drops},r,{free:(x,s)=>nearest(x,s).distance})
  // Full-size kit portals at both ends of the shortened span.
- function towers(a,b){
-  const turn=-bearing(a,b)
-  for(const [p,flip] of [[a,0],[b,Math.PI]])for(const {geometry,material} of parts('suspension_bridge')){
+ function towers(...ends){
+  for(const [at,way] of ends){
+  const p=point(at),turn=-bearing(p,point(at+way*24))
+  for(const {geometry,material} of parts('suspension_bridge')){
    if(material.name==='timber')continue
    const src=geometry.index?geometry.toNonIndexed():geometry,pos=src.attributes.position,keep=[]
    for(let i=0;i<pos.count;i+=3)if([0,1,2].every(k=>pos.getZ(i+k)>-1.3&&pos.getZ(i+k)<2.2))keep.push(i,i+1,i+2)
@@ -197,11 +202,13 @@ export function trailWorks(scene,ground,box,put,rnd){
     for(const i of keep)for(let c=0;c<attr.itemSize;c++)values.push(attr.array[i*attr.itemSize+c])
     g.setAttribute(name,new T.Float32BufferAttribute(values,attr.itemSize))
    }
+   // The paved landing is walked on, so it is no wall.
+   if(material.name==='paving')g.userData.step=true
    const mesh=new T.Mesh(g,material)
    mesh.castShadow=mesh.receiveShadow=true
-   mesh.applyMatrix4(matrix(p.x,(p.h-datum)/scale+.2,p.s,turn+flip,1.24,1,1))
+   mesh.applyMatrix4(matrix(p.x,(p.h-datum)/scale+.2,p.s,turn,1.24,1,1))
    scene.add(mesh)
-  }
+  }}
  }
 }
 

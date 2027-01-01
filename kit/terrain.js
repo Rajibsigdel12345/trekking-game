@@ -6,6 +6,7 @@ import { clamp, smooth, lerp, spline, fbm, noise } from './util.js';
 export { smooth, fbm, noise };
 
 const TRAILS = { south: () => import('./trails/south.js'), north: () => import('./trails/north.js'), tilicho: () => import('./trails/tilicho.js') };
+export const addTrail = (id, load) => { TRAILS[id] = load; };   // added for the game: its own treks in trails/
 export let trail = null, pathX, pathY, START, END, BRIDGES = [];
 export const pads = [];   // flat platforms for buildings: {x, z, w, l, y, rot}
 let HEIGHT, H16;

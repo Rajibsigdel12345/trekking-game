@@ -3,7 +3,7 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=process.env.TREK_URL??'http://localhost:5173'
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
-// places: number in the list, name, where to stand (metres along, metres aside), least depth in the middle.
+// places: number in the list, name, where to stand (metres along, metres aside), least depth in the middle. On classic: metres of the mapped path.
 // 650 m along is more than 200 m from any lake on both treks.
 // The middle of the Phutphute pool lies close to the beach, so it is shallow there.
 async function trek(id,places,count){
@@ -17,7 +17,7 @@ async function trek(id,places,count){
   bed(i){const q=L.list[i],w=q.map.width,h=q.map.height,a=new Uint8Array(w*h*4);renderer.readRenderTargetPixels(q.map,0,0,w,h,a)
    const deep=(x,y)=>a[(y*w+x)*4+1]/255*24;let shore=0,wet=0;for(let k=0;k<a.length;k+=4){if(a[k]<60)shore++;if(a[k]>95)wet++}
    return {middle:deep(w>>1,h>>1),shore:shore/w/h,wet:wet/w/h}},
-  look(i,s,d){const q=L.list[i];Object.assign(p,spot(stops.reduce((a,b)=>Math.abs(b.s-s)<Math.abs(a.s-s)?b:a).at));render()
+  look(i,s,d){const q=L.list[i];Object.assign(p,spot(kit?stops.reduce((a,b)=>Math.abs(b.s-s)<Math.abs(a.s-s)?b:a).at:s));if(!kit)s=p.s;render()
    camera.position.set(p.x+d,Math.max(floor(p.x+d,s),q.y)+3,-s);camera.lookAt(q.x,q.y+1,q.z);camera.updateMatrixWorld()
    for(let k=0;k<4;k++)draw(air,p.time+k*.02,true,false)
    const t=L.image,w=t.width,h=t.height,a=new Uint16Array(w*h*4);renderer.readRenderTargetPixels(t,0,0,w,h,a)
@@ -25,7 +25,7 @@ async function trek(id,places,count){
    return {seen:q.own.seen.value,mean:sum/n,spread:Math.sqrt(square/n-(sum/n)**2)}},
   far(s){Object.assign(p,spot(s));render();render();return L.list.map(q=>q.own.seen.value)}
  }}`})})
- await page.goto(url+'/?trail='+id,{timeout:80000});await page.waitForFunction(()=>!!window.K,null,{timeout:80000})
+ await page.goto(url+'/?play&trail='+id,{timeout:80000});await page.waitForFunction(()=>!!window.K,null,{timeout:80000})
  const names=await page.evaluate(()=>K.names())
  if(!count){assert.equal(names,undefined);console.log('pass',id,'has no still water');await page.close();return}
  assert.equal(names.length,count);assert.ok(names.every(n=>n.startsWith('water')));console.log('pass',id,'every lake has the new water ('+count+')')
@@ -43,5 +43,5 @@ await Promise.all([
  trek('tilicho',[[0,'tarn',1034,-12,1],[1,'Tilicho Lake',1119,-2,8]],2),
  trek('north',[[2,'Panchakunda Lake',1066,-9,1.5],[0,'dam pond',14,-3.5,1.5],[1,'Phutphute pool',334,13,.5]],3)
 ])
-await trek('south',[],0)
+await Promise.all([trek('south',[[0,'the small lake before ABC',957,3,1]],1),trek('classic',[[0,'the small lake before ABC',19356,0,1]],1)])
 await browser.close();console.log('Lake checks passed')

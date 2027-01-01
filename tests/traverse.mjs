@@ -40,7 +40,7 @@ try{
   }`})
  })
  page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
- await page.goto('http://localhost:5173')
+ await page.goto('http://localhost:5173/?play')
  await page.waitForFunction(()=>!!window.cross,null,{timeout:60000})
  await page.screenshot({path:'test-results/abc-start.jpg'})
  await page.keyboard.press('m')

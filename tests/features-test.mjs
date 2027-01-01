@@ -16,7 +16,7 @@ const ready=page=>page.waitForFunction(()=>!!window.T,null,{timeout:80000})
 async function desktop(){
  const page=await browser.newPage({viewport:{width:900,height:540}}),errors=[]
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,800))})
- await hook(page);await page.goto(url,{timeout:80000});await ready(page)
+ await hook(page);await page.goto(url+'/?play',{timeout:80000});await ready(page)
  const get=()=>page.evaluate(()=>window.T.state()),key=k=>page.keyboard.press(k),click=name=>page.getByRole('button',{name}).first().click()
  const ok=(name,v)=>{assert.ok(v,name);console.log('pass',name)}
  await key('e');ok('guide talks at New Bridge',(await get()).text.includes('Modi Khola'))
@@ -58,7 +58,7 @@ async function desktop(){
 async function phone(){
  const context=await browser.newContext({...devices['Pixel 7 landscape']}),page=await context.newPage(),errors=[]
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,800))})
- await hook(page);await page.goto(url,{timeout:80000});await ready(page);await page.waitForTimeout(600)
+ await hook(page);await page.goto(url+'/?play',{timeout:80000});await ready(page);await page.waitForTimeout(600)
  const s=await page.evaluate(()=>T.state())
  assert.equal(s.ratio,.65);assert.equal(s.shadow,false);assert.equal(s.user.quality,undefined);assert.deepEqual(errors,[])
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT})

@@ -2,11 +2,12 @@
 import * as T from 'three'
 import {wetness} from './materials.js'
 
-export function feel({effects,hero,snowAt,floor}){
+export function feel({effects,hero,snowAt,floor,water}){
  const mouth=new T.Vector3(),{clamp}=T.MathUtils
  let breath=1.5,inhale=9,smoke=0,winded=0
  // Something lands at x, s moving with vx, vs. force: 1 a walking boot, 3 a galloping hoof.
  function strike(x,s,y,vx,vs,force=1){
+  if(water.land(x,s,y,vx,vs,force))return
   const snow=snowAt(x,s),z=-s,k=clamp(force,0,3)
   if(snow>.25)effects.puff('snow',x,y+.015,z,vx*.22,.25+.2*k,-vs*.22,Math.round(2+3*k),.22+.12*k,.55+.2*k)
   else if(snow<0)return
@@ -17,7 +18,7 @@ export function feel({effects,hero,snowAt,floor}){
   // Wheels throw up what they roll over.
   wheels(r,kind,x,s,facing,dt){
    if(r.v<2)return
-   const amount=(kind===3?1.6:1)*(r.v/8)*(1+r.power*.6)*dt*(snowAt(x,s)>.25?34:wetness.value>.35?46:13)
+   const amount=(kind===3?1.6:1)*(r.v/8)*(1+r.power*.6)*dt*(water.deep?60:snowAt(x,s)>.25?34:wetness.value>.35?46:13)
    if(Math.random()>amount)return
    const at=r.base[0],X=x-Math.sin(facing)*at,S=s-Math.cos(facing)*at
    if(r.corner[0].air<.05)strike(X,S,floor(X,S),-Math.sin(facing)*r.v*.5,-Math.cos(facing)*r.v*.5,1.2+r.v/9)

@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {point,nearest,bearing,camps,first,end,datum,scale} from './classic.js'
 import {features} from './mapped.js'
-import {matrix,instances,wind,board,foundation,fading,always,never,leafReach} from './kit-models.js'
+import {matrix,instances,wind,board,foundation,fading,always,leafReach} from './kit-models.js'
 import {kitT,smooth,along} from './kit-ground.js'
-import {streams,pool,wet} from './stream.js'
-import {riverCell,pondLevel,roof,dry} from './valley.js'
+import {streams,flooded,wet} from './stream.js'
+import {thicket} from './grove.js'
+import {riverCell,tarns,shoreAt,roof,dry} from './valley.js'
 
 // Ground cover, laid stones and village walls are planted in short stretches as
 // the trekker approaches and removed again behind, so phones never hold them all.
@@ -40,8 +41,7 @@ export function wayside(scene,ground,floorAt,solids){
   for(let at=from;at<from+stretch;at+=1.85){
    const t=kitT(at),p=point(at),q=point(at+8),o=point(at-8),slope=Math.abs(q.h-o.h)/16
    row++
-   // The last short flight above the bridge has its own slabs.
-   if(bridged(at)||at>1284&&at<1374)continue
+   if(bridged(at))continue
    const mapped=features.stairs.some(([a,b])=>at>=a&&at<=b)||at>=0&&at<192
    // Above the mapped steps the path is trodden earth, with flights of stone where it climbs.
    const flight=slope>.3||slope>.17&&Math.sin(at*.021)+Math.sin(at*.0083)>.2
@@ -97,7 +97,7 @@ export function wayside(scene,ground,floorAt,solids){
   cover(plants*.55,()=>'fern_'+pick('ab'),13,t=>woods(t)*.95)
   // Single blades that move with the wind, thickest in the open and beside the path.
   cover(plants*1.5,()=>'blades_'+pick('ab'),11,t=>t<172?.7:1-woods(t)*.45-smooth(900,1010,t)*.45,1.5)
-  cover(plants,'grass_tuft',15,t=>smooth(800,760,t)*(t<175?.9:.5))
+  cover(plants,plants>300?'grass_tuft_blades':'grass_tuft',15,t=>smooth(800,760,t)*(t<175?.9:.5))
   cover(plants*1.1,'tussock',26,t=>smooth(712,770,t)*(1-smooth(860,1010,t)*.72))
   cover(plants*(from>1500?.75:.3),'shrub',34,t=>t>770?0:(t<172?.5:1)*(1-smooth(690,770,t)*.8),from>1500?2:2.8)
   const group=new T.Group()
@@ -125,25 +125,7 @@ export function wayside(scene,ground,floorAt,solids){
   board(scene,'WAY TO ABC \u2191',((end-at)/1000).toFixed(1)+' km',x,ground(x,s),s,-a,.42,'Annapurna trail')
  }
  // Shrubs near the trekker have real stems and leaves.
- const room=300,bushes=['bush_a','bush_b'].flatMap(k=>instances(k,Array(room).fill(new T.Matrix4())))
- for(const m of bushes){m.material=fading(m.material,never,leafReach);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0;scene.add(m)}
- let lastX=Infinity,lastS=Infinity,lastReach=0
- function growBushes(x,s){
-  lastX=x;lastS=s;lastReach=leafReach.value
-  const close=[]
-  for(const p of patches)for(const m of p.group?.userData.bushes??[]){
-   const d=Math.hypot(m.elements[12]-x,m.elements[14]+s)
-   if(d<lastReach+5)close.push([d,m])
-  }
-  close.sort((a,b)=>a[0]-b[0])
-  for(const m of bushes)m.count=0
-  for(const [,m] of close){
-   // The same shrub must get the same model every time.
-   const mesh=bushes[Math.abs(Math.floor(m.elements[12]*7))%2]
-   if(mesh.count<room)mesh.setMatrixAt(mesh.count++,m)
-  }
-  for(const m of bushes){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;if(m.count)m.computeBoundingSphere()}
- }
+ const growBushes=thicket(scene,()=>patches.flatMap(p=>(p.group?.userData.bushes??[]).map(m=>[m])))
  let detail=0
  return (x,s,scale)=>{
   const plants=scale>1?460:scale===1?380:scale>.8?240:120,reach=scale<.8?46:64
@@ -158,7 +140,7 @@ export function wayside(scene,ground,floorAt,solids){
    if(!p.group&&d<reach&&(budget-->0||d<30)){p.group=plant(p.from,plants);changed=true}
    else if(p.group&&d>reach+30){clear(p);p.group=null}
   }
-  if(changed||leafReach.value!==lastReach||Math.hypot(x-lastX,s-lastS)>3)growBushes(x,s)
+  growBushes(x,s,changed)
  }
  function clear(p){
   for(const t of p.group.userData.steps)for(let u=Math.floor(t.x-1.3);u<=t.x+1.3;u++)for(let v=Math.floor(t.s-1.3);v<=t.s+1.3;v++){
@@ -218,7 +200,7 @@ export function lodge(camp,k,angle,ground,box,objects,flags,put){
  // The guide stands on the right at Chhomrong, so that lodge is drawn further back.
  const back=camp.at===0&&k>0?2.6:0,X=x+dx*k*back,S=s+ds*k*back
  const pos=(u,h,v)=>new T.Vector3(X+dx*u+ds*v,y+h,-S-ds*u+dx*v)
- objects.push({x,s,r:4.4,house:true})
+ objects.push({x,s,r:4.4,house:true,roof:{x:X,s:S,y:y+3.7}})
  const alpine=camp.at>17500,turn=-angle-k*Math.PI/2
  const [name,wide,half]=camp.at===0&&k<0?['house_a',.88,4]:camp.at<1500?['lodge_teal',.82,4]:roof(camp.at)
  put(name,matrix(X,y+.06,S,turn,wide,1,1),900)
@@ -254,7 +236,8 @@ export function cascades(scene,ground){
   lines.push({points:line.map(([x,s],i)=>({x,s,y:low=Math.min(low-.01,drawn(x,s)+.16+far*.3),half:(.55+far*1.1)*(.75+.5*i/line.length)}))})
  })
  streams(scene,lines)
- for(const [x,s,r] of features.ponds)pool(scene,x,s,(pondLevel(x,s)-datum)/scale,r*.8+1.5)
+ // Ponds are drawn by lake.js; feet only need to know how high they stand.
+ for(const L of tarns){const y=(L.level-datum)/scale;for(let u=-L.reach;u<=L.reach;u+=.45)for(let v=-L.reach;v<=L.reach;v+=.45)if(shoreAt(L,L.x+u,L.s+v)<1.13&&drawn(L.x+u,L.s+v)<y)flooded(L.x+u,L.s+v,y)}
 }
 
 // Soft valley cloud banks stay below the high ridges.

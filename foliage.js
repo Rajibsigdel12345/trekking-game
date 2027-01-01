@@ -50,21 +50,37 @@ function grower(seed){
  return {r,leaf,stem,whorl,finish}
 }
 const shades=(r,[red,green,blue],spread=.35)=>()=>{const k=1-spread/2+r()*spread,y=r()*.25;return [red*k*(1+y),green*k,blue*k*(1-y)]}
-const small=[[.45,1]],bark=[.1,.065,.04]
+const small=[[.3,.9],[.66,.84]],bark=[.1,.065,.04]
 
-// Rhododendron leaves are 10 to 20 cm long, 4 to 7 cm wide and crowd at the twig ends. A bush close by may
-// take up to about 2000 triangles, a tree crown 5000; pictures stand in further off.
+// Rhododendron leaves are 10 to 20 cm long, 4 to 7 cm wide and crowd at the twig ends, spread like the fingers of
+// a hand and held up to the light. A bush close by may take up to about 5000 triangles, a tree crown as many;
+// pictures stand in further off.
 export function bush(seed){
- const {r,stem,whorl,finish}=grower(seed),green=shades(r,[.042,.082,.026],.5),young=shades(r,[.085,.135,.035],.4)
- for(let i=0;i<34;i++){
-  // Tips spread evenly over a dome.
-  const w=i*2.4+r()*.5,high=.03+.97*((i+.5)/34),out=Math.sqrt(1-high*high*.92)*(.72+r()*.22)
-  const tip=new T.Vector3(Math.cos(w)*out,.12+high*.8+r()*.1,Math.sin(w)*out),root=new T.Vector3(tip.x*.12,-.12,tip.z*.12)
-  const knee=root.clone().lerp(tip,.55);knee.y+=.08
-  stem(root,knee,.017,.011,bark);stem(knee,tip,.011,.006,bark)
-  const dir=tip.clone().sub(knee).normalize().addScaledVector(up,.35).normalize(),round=new T.Vector3(tip.x,tip.y*.8,tip.z).normalize()
-  whorl(tip,dir,9,.2,.062,r()<.25?young:green,round,small)
-  whorl(knee.clone().lerp(tip,.6),dir,6,.2,.062,green,round,null)
+ const {r,leaf,stem,finish}=grower(seed),old=shades(r,[.062,.112,.03],.45),young=shades(r,[.125,.18,.048],.35),tips=[]
+ const go=(v,k)=>v.clone().addScaledVector(new T.Vector3(r()-.5,(r()-.5)*.7,r()-.5),k)
+ // Every main stem forks twice, so that twigs fill the inside as well as the outside.
+ for(let i=0;i<9;i++){
+  const w=i*2.4+r()*.6,out=.25+.6*Math.sqrt((i+.5)/9),foot=new T.Vector3(Math.cos(w)*.07,-.12,Math.sin(w)*.07),fork=new T.Vector3(Math.cos(w)*out*.5,.2+.3*(1-out)+r()*.1,Math.sin(w)*out*.5)
+  stem(foot,fork,.019,.012,bark)
+  for(let j=0;j<3;j++){
+   const side=w+(j-1)*.75+(r()-.5)*.3,high=(1-out*.62)*(.72+.3*r()),mid=fork.clone().lerp(new T.Vector3(Math.cos(side)*out*.95,high*.85,Math.sin(side)*out*.95),.6)
+   stem(fork,mid,.011,.007,bark)
+   for(let k=0;k<3;k++){const tip=go(new T.Vector3(Math.cos(side)*out,high,Math.sin(side)*out),.42);tip.y=Math.max(.1,tip.y);stem(mid,tip,.006,.004,bark);tips.push([mid,tip])}
+  }
+ }
+ for(const [from,tip] of tips){
+  const dir=tip.clone().sub(from).normalize().addScaledVector(up,.55).normalize(),round=new T.Vector3(tip.x,tip.y*.9,tip.z).normalize()
+  const a=new T.Vector3().crossVectors(dir,Math.abs(dir.y)>.9?new T.Vector3(1,0,0):up).normalize(),b=new T.Vector3().crossVectors(dir,a)
+  // Leaves inside the bush get less light than those at its skin.
+  const shade=.42+.58*T.MathUtils.smoothstep(tip.length(),.45,.95),fresh=r()<.3
+  for(const [count,at,lift,long,rows] of [[7,0,.55,.17,small],[6,-.06,.1,.185,small],[4,-.16,-.1,.17,null]]){
+   const start=r()*6.283,base=tip.clone().addScaledVector(dir,at)
+   for(let i=0;i<count;i++){
+    const w=start+i/count*6.283+(r()-.5)*.5,d=a.clone().multiplyScalar(Math.cos(w)).addScaledVector(b,Math.sin(w)).addScaledVector(dir,lift+(r()-.4)*.35).normalize()
+    const c=(fresh&&lift>.3?young:old)().map(v=>v*shade*(lift<0?.8:1))
+    leaf(base,d,long*(.75+r()*.45),.05+r()*.016,.08+r()*.22,c,round,rows)
+   }
+  }
  }
  return finish()
 }
@@ -115,12 +131,12 @@ export function crown(spray,seed){
 // Birches in October: small leaves along the upper twigs, turning yellow.
 export function birchLeaves(wood,seed){
  const {r,leaf,finish}=grower(seed),gold=shades(r,[.24,.165,.025],.5),green=shades(r,[.1,.13,.028],.4)
- const at=spots(wood,650,r,h=>h>.5),middle=at.reduce((m,t)=>m.addScaledVector(t,1/at.length),new T.Vector3())
+ const at=spots(wood,1000,r,h=>h>.5),middle=at.reduce((m,t)=>m.addScaledVector(t,1/at.length),new T.Vector3())
  for(const from of at){
   const round=from.clone().sub(middle).normalize()
   {
    const d=new T.Vector3(r()-.5,r()*.7-.45,r()-.5).normalize()
-   leaf(from.clone().addScaledVector(round,r()*.18),d,.2+r()*.12,.15+r()*.06,.2,r()<.55?gold():green(),round,null)
+   leaf(from.clone().addScaledVector(round,r()*.2),d,.13+r()*.08,.09+r()*.035,.2,r()<.55?gold():green(),round,null)
   }
  }
  return finish()

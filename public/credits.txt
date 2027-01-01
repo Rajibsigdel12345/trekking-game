@@ -6,6 +6,7 @@ Mountain colour contains modified Copernicus Sentinel data 2026.
 https://registry.opendata.aws/sentinel-2-l2a-cogs/
 Forest and land cover © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0
 https://esa-worldcover.org/
+Everest Base Camp, Mardi Himal, Manaslu, Shey Phoksundo and Langtang, and the mountains round Annapurna Base Camp, North Annapurna Base Camp and Tilicho Lake, use the same three sources: heights from Copernicus DEM GLO-30, mountain colour from modified Copernicus Sentinel-2 L2A data (2018 to 2024), and paths, places, lakes, rivers and summits © OpenStreetMap contributors (ODbL). The walks are shortened; houses, signs and plants beside the path are illustrative.
 Materials from Poly Haven (CC0). Architecture and plants beside the path are illustrative.
 
 Photo-real ground, wall, bark and plant textures in public/trail/textures (forest_floor, grass, meadow, moraine, rock, dirt, paving, wall_dry, wall_house, timber, bark_moss, bark_pine, fern_frond, rhodo_spray, bamboo_spray, grass_tuft, tussock, fir_branch, pine_branch, bb_*): generated with Google Flow, prepared by build-textures.py.

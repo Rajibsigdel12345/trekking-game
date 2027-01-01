@@ -4,10 +4,13 @@ import {buildLandmarks} from './landmarks.js'
 import {wayside,bunting,lodge,cascades,stepHeight} from './wayside.js'
 import {bedAt,washed,pondAt,riverCell,trailWorks,village,footingHeight} from './valley.js'
 import {forest} from './forest.js'
-import {wet} from './stream.js'
+import {wet,pour} from './stream.js'
 import {boxMaterial,matrix,scenery,board} from './kit-models.js'
-import {terrainMaterial,weights,along} from './kit-ground.js'
+import {terrainMaterial,weights,along,cover} from './kit-ground.js'
+import {climate,setClimate,weathered} from './stone.js'
 import {street} from './kit-village.js'
+import {bridgesNear} from './spans.js'
+import {features} from './mapped.js'
 import * as T from 'three'
 import {route,point,nearest,clamp,camps,bearing,scale,first,end,datum,span} from './classic.js'
 import {terrain} from './geography.js'
@@ -57,7 +60,10 @@ export function ground(x,s){
 // Movement, altitude and saves use floor. Feet also land on the kit's stone steps.
 export const floor=(x,s)=>footingHeight(x,s,ground)
 export const footing=(x,s)=>Math.max(floor(x,s),stepHeight(x,s))
+// Grey gneiss and slate below; from the gorge up more and more pale granite.
+const stones=climate({forest:(x,s)=>cover(x,s)[0],metres:y=>datum+y*scale,rock:h=>{const k=T.MathUtils.smoothstep(h,2700,3500);return [.5-.22*k,.32-.2*k,.18,.04+.45*k]}})
 export function landscape(scene){
+ setClimate(stones)
  let seed=567+route.id
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
 
@@ -120,7 +126,7 @@ export function landscape(scene){
  for(let i=0;i<offsets.length;i++){
   const x=xyz[3*i],y=xyz[3*i+1],s=-xyz[3*i+2]
   const p=offsets[i]<8?nearest(x,s):null,q=p?{at:p.at,y:(p.h-datum)/scale}:along(x,s)
-  const w=weights(x,y,s,normal.getY(i),q.at,q.y,p?p.distance:q.distance),bare=Math.min(1,washed(x,s)*1.6)
+  const w=weights(x,y,s,normal.getY(i),q.at,q.y,p?p.distance:q.distance),bare=Math.min(1,washed(x,s)*1.6)*T.MathUtils.smoothstep(normal.getY(i),.42,.66)
   for(let k=0;k<8;k++)w[k]*=1-bare
   w[3]+=bare
   for(let k=0;k<4;k++){wa[4*i+k]=Math.min(255,w[k]*127.5);wb[4*i+k]=Math.min(255,w[4+k]*127.5)}
@@ -139,7 +145,9 @@ export function landscape(scene){
   const high=y*scale+datum,alpine=high>3060
   // Washed pale boulders fill the gorge from Hinku to Machhapuchhre Base Camp.
   const name=alpine?high<3700?'boulder_pale_'+'ab'[n%2]:'boulder_alpine':w>.95?'boulder_big':'boulder_'+'abc'[n%3]
-  put(name,matrix(x,y-h*.25,s,turn+n%6,w*2.1,h*2.4,d*2.1),small?90:w>.9?330:200)
+  // On a slope or at the edge of a gully it sits as deep as its lower side needs, so nothing hangs in the air.
+  let low=y;for(let i=0;i<8;i++)low=Math.min(low,ground(x+Math.cos(i*.785)*w*.95,s+Math.sin(i*.785)*w*.95))
+  put(name,matrix(x,y-h*.25-Math.min((y-low)*.85,h*1.25),s,turn+n%6,w*2.1,h*2.4,d*2.1),small?90:w>.9?330:200)
  }
  for(let i=0;i<20200;i++){
   const t=point(first+rnd()*(end-first))
@@ -188,6 +196,7 @@ export function landscape(scene){
  village(ground,box,nearest,objects,put)
  trailWorks(scene,ground,box,put,rnd)
  cascades(scene,ground)
+ pour(scene)
  for(const list of [trees,objects])for(let i=list.length;i--;)if((list===trees||list[i].crown)&&wet(list[i].x,list[i].s,ground(list[i].x,list[i].s),.9))list.splice(i,1)
  const added=[]
  const foliage=wayside(scene,ground,floor,()=>[...objects,...added])
@@ -208,19 +217,21 @@ export function landscape(scene){
  street({ground,box,put,flags,objects,added})
  flags.finish()
  for(const [kind,list] of batch){
-  const material=boxMaterial(kind),cells=new Map()
+  // What people walk on is no wall.
+  const material=boxMaterial(kind==='deck'?'timber':kind),shape=kind==='deck'?cube.clone():cube,cells=new Map()
+  if(kind==='deck')shape.userData={step:true}
   for(const m of list){
    const key=Math.floor(m.elements[12]/128)+64*Math.floor(m.elements[14]/128)
    if(!cells.has(key))cells.set(key,[])
    cells.get(key).push(m)
   }
   for(const group of cells.values()){
-   const mesh=new T.InstancedMesh(cube,material,group.length)
+   const mesh=new T.InstancedMesh(shape,material,group.length)
    group.forEach((m,i)=>mesh.setMatrixAt(i,m))
-   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+   mesh.castShadow=mesh.receiveShadow=true;scene.add(weathered(mesh))
   }
  }
  props.finish()
  const canopy=forest(scene,trees,ground,point,nearest,[first,end],(x,s)=>!wet(x,s,ground(x,s),.9)&&!objects.some(o=>o.house&&Math.hypot(o.x-x,o.s-s)<9)&&!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+3.5),(x,s)=>!added.some(o=>Math.hypot(o.x-x,o.s-s)<o.r+1.4))
- return {trees:canopy.trees,obstacles:objects.concat(added,posts.filter(o=>nearest(o.x,o.s).distance-o.r>2.4)),posts,updateForest(x,s,resolution){props.update(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
+ return {roofs:objects.filter(o=>o.roof).map(o=>o.roof),bridged:at=>[...features.bridges,...features.fords].some(([a,b])=>at>a-2&&at<b+2),trees:canopy.trees,obstacles:objects.concat(added,posts.filter(o=>nearest(o.x,o.s).distance-o.r>2.4)),posts,updateForest(x,s,resolution){props.update(x,s);bridgesNear(x,s);foliage(x,s,resolution);canopy(x,s,resolution)}}
 }

@@ -16,6 +16,10 @@ export const looks={
  Bishnu:{size:.95,kind:2,jacket:'#5a3a26',trim:'#a98a55',legs:'#4b4a3b',shoes:'#2f3b2c',bare:true,doko:true,skin:[.62,.48,.39],hat:'topi',beard:.7,color:'#ffd070',voice:{pitch:.86,rate:.97}},
  Pemba:{size:.98,kind:0,jacket:'#a4552c',trim:'#a4552c',legs:'#23262b',shoes:'#3a3632',pack:'#33373d',skin:[.70,.55,.45],hat:'beanie',cap:'#25395c',beard:.15,color:'#ffab73',voice:{pitch:.97,rate:1}},
  Baje:{size:.92,kind:3,jacket:'#3a3d44',trim:'#a59c88',legs:'#8f8672',shoes:'#3b2d22',bare:true,stick:true,skin:[.64,.50,.41],hat:'topi',beard:1,grey:true,color:'#e2dcc9',voice:{pitch:.8,rate:.87}},
+ // They live in the villages (villagers.js).
+ Didi:{size:.93,kind:3,jacket:'#4a2338',trim:'#c48a96',legs:'#3a2030',shoes:'#4a3428',bare:true,skin:[.74,.58,.47],hat:'scarf',cap:'#a8433c',braid:true,color:'#ffb3a7',voice:{female:true,pitch:1.05,rate:.98}},
+ Hajurba:{size:.9,kind:3,jacket:'#4a1f22',trim:'#a08c70',legs:'#3d3a34',shoes:'#332619',bare:true,skin:[.60,.46,.37],hat:'topi',beard:.45,grey:true,color:'#f0d9a8',voice:{pitch:.78,rate:.85}},
+ Aama:{size:.89,kind:2,jacket:'#3f4a34',trim:'#b8935a',legs:'#2a4236',shoes:'#3f3126',bare:true,skin:[.66,.51,.41],hat:'scarf',cap:'#5b4a7a',braid:true,grey:true,color:'#d9e6a0',voice:{female:true,pitch:.9,rate:.9}},
  Sarita:{size:.92,kind:1,jacket:'#3d6650',trim:'#b79a52',legs:'#3a2436',shoes:'#5a4636',pack:'#5b4568',skin:[.80,.64,.53],hat:'scarf',cap:'#97403a',braid:true,scarf:'#97403a',color:'#b9f2a4',voice:{female:true,pitch:1,rate:.98}}
 }
 const solid=(g,o)=>{const m=new T.Mesh(g,new T.MeshStandardMaterial(o));m.castShadow=m.receiveShadow=true;return m}
@@ -33,6 +37,7 @@ const {smoothstep:ease}=T.MathUtils,shapes={
   d.x=T.MathUtils.lerp(p.x*(ease(p.y,.72,.92)*.05-ease(p.y,.95,1.12)*.15+ease(p.y,1.15,1.42)*.03),-Math.sign(p.x)*.019,arm)
  }
 },cut=new WeakMap()
+shapes.both=(p,wear,d)=>{shapes.her(p,wear,d);shapes.bare(p,wear,d)}
 function shaped(o,sewn,shape){
  const made=cut.get(sewn)??{};cut.set(sewn,made);if(made[shape])return made[shape]
  const g=sewn.clone(),{position,normal,wear,place}=g.attributes,at=new T.Vector3(),a=new T.Vector3(),q=new T.Vector3(),m=new T.Matrix3(),back=new T.Vector3(),stood=new T.Vector3()
@@ -42,7 +47,7 @@ function shaped(o,sewn,shape){
   at.fromBufferAttribute(position,i);const e=1e-3,to=p=>o.applyBoneTransform(i,p).applyMatrix4(o.matrixWorld),zero=to(q.copy(at)).clone(),cols=[0,1,2].map(k=>{a.copy(at).setComponent(k,at.getComponent(k)+e);return to(a.clone()).sub(zero).divideScalar(e)})
   m.set(cols[0].x,cols[1].x,cols[2].x,cols[0].y,cols[1].y,cols[2].y,cols[0].z,cols[1].z,cols[2].z).invert()
   back.applyMatrix3(m);position.setXYZ(i,at.x+back.x,at.y+back.y,at.z+back.z)
-  if(shape==='bare'){back.set(0,.1,1).applyMatrix3(m).normalize();normal.setXYZ(i,back.x,back.y,back.z)}
+  if(shape!=='her'&&wear.getX(i)===5){back.set(0,.1,1).applyMatrix3(m).normalize();normal.setXYZ(i,back.x,back.y,back.z)}
  }
  return made[shape]=g
 }
@@ -87,12 +92,12 @@ function clothe(o,look){
  }
  m.customProgramCacheKey=()=>'folk'
 }
-function blossoms(color){
+export function blossoms(color){
  const c=document.createElement('canvas'),n=c.width=c.height=128,g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,n,n)
  for(let i=0;i<16;i++){const x=(i%4)*32+(i>>2)%2*16+8,y=(i>>2)*32+14;for(let k=0;k<5;k++){const a=k*1.2566;g.fillStyle='#ecd9b8';g.beginPath();g.arc(x+Math.cos(a)*4,y+Math.sin(a)*4,2.7,0,7);g.fill()}g.fillStyle='#d9a441';g.beginPath();g.arc(x,y,2.2,0,7);g.fill()}
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(4,2);t.anisotropy=4;return t
 }
-function wicker(){
+export function wicker(){
  const c=document.createElement('canvas'),n=c.width=c.height=128,g=c.getContext('2d')
  g.fillStyle='#4a3318';g.fillRect(0,0,n,n)
  for(let y=0;y<8;y++)for(let x=0;x<8;x++){const up=(x+y)%2;g.fillStyle=['#a57c42','#b88e50','#95703a'][(x*3+y*5)%3];if(up)g.fillRect(x*16+1,y*16+4,16,8);else g.fillRect(x*16+4,y*16+1,8,16)}
@@ -103,12 +108,12 @@ export function person(scene,hero,name){
  const kin=hero.walker(model),{head,neck,spine,hips}=kin,chest=kin.bone('Spine2')
  model.traverse(o=>{
   if(!o.isSkinnedMesh)return
-  const sewn=garments(o);o.geometry=look.bare?shaped(o,sewn,'bare'):look.voice.female?shaped(o,sewn,'her'):sewn
+  const sewn=garments(o);o.geometry=look.bare?shaped(o,sewn,look.voice.female?'both':'bare'):look.voice.female?shaped(o,sewn,'her'):sewn
   o.castShadow=o.receiveShadow=true;o.computeBoundingSphere();o.boundingSphere.radius*=1.35;o.frustumCulled=true
   clothe(o,look)
  })
  const put=(bone,m,x=0,y=0,z=0)=>{m.position.set(x,y,z);root.add(m);m.updateMatrixWorld(true);bone.attach(m);return m}
- const knit={color:look.cap,roughness:.95}
+ const knit={color:look.cap??'#6b6257',roughness:.95}
  if(look.hat==='topi'){const t=topiHat();root.add(t);t.updateMatrixWorld(true);head.attach(t)}
  if(look.hat==='beanie'){
   const g=new T.SphereGeometry(1,28,12,0,Math.PI*2,0,Math.PI*.56),q=g.attributes.position
@@ -134,7 +139,7 @@ export function person(scene,hero,name){
   const curve=new T.CatmullRomCurve3([[.05,1.66,.085],[.115,1.60,.06],[.15,1.50,-.045],[.135,1.38,-.135],[.125,1.26,-.150]].map(p=>new T.Vector3(...p))),beads=[]
   // Three strands: flat, slanting locks that overlap down the plait.
   for(let i=0;i<=34;i++){const k=i/34,g=new T.SphereGeometry(1,10,7),p=curve.getPoint(k),r=.024*(1-.42*k),way=i%2?1:-1;g.scale(r*.86,r*1.25,r*.8);g.rotateZ(way*.62);g.translate(p.x+way*r*.34,p.y,p.z);beads.push(g)}
-  put(chest,solid(mergeGeometries(beads),hair));put(chest,solid(new T.SphereGeometry(.017,10,8),{color:look.scarf,roughness:.8}),.125,1.245,-.151)
+  put(chest,solid(mergeGeometries(beads),hair));put(chest,solid(new T.SphereGeometry(.017,10,8),{color:look.scarf??look.cap,roughness:.8}),.125,1.245,-.151)
  }
  if(look.scarf){
   // A knitted scarf: two loose turns round the neck and an end down the front.
@@ -162,11 +167,15 @@ export function person(scene,hero,name){
  root.userData.mover=true;root.visible=false;root.rotation.order='YXZ'
  const me={name,color:look.color,voice:look.voice,look,root,size:look.size,m:motion(),x:0,s:0,yaw:0,side:0,greet:0,talk:0,gaze:0,nod:0,body:{x:0,s:0,r:0},time:Math.random()*50,
   head:()=>head.localToWorld(v.set(0,.1,.05)),
+  // Something worn at the waist.
+  waist(m){hips.attach(m)},
   // Place the whole body. watch: a point they look at. greeting and talking: 0 or 1.
   pose(dt,{watch=null,greeting=0,talking=0}={}){
-   const {m}=me,t=me.time+=dt;lamp.visible=lamps.value>.05;lamp.material.emissiveIntensity=lamps.value*5
+   const {m}=me,t=me.time+=dt;lamp.visible=lamps.value>.05&&!me.task;lamp.material.emissiveIntensity=lamps.value*5
    root.position.set(me.x,m.base??0,-me.s);root.rotation.y=-me.yaw
-   kin.walk(m,look.size);root.updateMatrixWorld(true)
+   // Those who live here sit or work: seat {high,lean} instead of standing, task() for hands and feet.
+   if(me.seat)kin.seat(me.seat.high,me.seat.lean+.012*Math.sin(t*1.7));else kin.walk(m,look.size)
+   root.updateMatrixWorld(true)
    let goal=0,up=0
    if(watch){const q=root.worldToLocal(v.copy(watch));goal=Math.atan2(-q.x,-q.z);if(Math.abs(goal)>2.2)goal=0;goal=clamp(goal,-1.1,1.1);up=clamp(Math.atan2(q.y-1.66,Math.hypot(q.x,q.z)),-.5,.4)}
    me.gaze+=(goal-me.gaze)*(1-Math.exp(-dt*4.5));me.nod+=(up-me.nod)*(1-Math.exp(-dt*4))
@@ -182,13 +191,14 @@ export function person(scene,hero,name){
     const swing=Math.sin(m.phase*Math.PI)*m.weight,z=-.25-.13*swing,lift=.05*m.weight*Math.max(0,Math.cos(m.phase*Math.PI)),grip=spot(.27,1.0+lift,z);body.hold(1,grip,dir(-.15,-.1,-1),dir(-1,0,0),dir(.6,-1,.4),1,.075,.026)
     stick.position.set(.27,.53+lift,z-.02+.02*swing);stick.rotation.set(-.06-.10*swing,0,.02)
    }
-   const hand=stick?0:1,wave=say*(1-k)*clamp(.5+.8*Math.sin(t*.9),0,1)*(look.doko?0:1)
+   if(me.task)me.task({body,spot,dir,t,dt,k,say})
+   const hand=stick?0:1,wave=me.task?0:say*(1-k)*clamp(.5+.8*Math.sin(t*.9),0,1)*(look.doko?0:1)
    if(wave>.01){
     const s=hand?1:-1,keep=arm[hand].map(o=>[o,o.quaternion.clone()])
     body.hold(hand,spot(s*(.20+.05*Math.sin(t*2.1)),1.13+.07*Math.sin(t*3.2),-.30-.03*Math.sin(t*2.6)),dir(-s*.25,.35,-1),dir(-s*.55,.85,.1),dir(s*.7,-1,.35),.12,.08,.02)
     for(const [o,q] of keep)o.quaternion.slerpQuaternions(q,o.quaternion.clone(),wave)
    }
-   if(!look.doko||k>.5)join(look.doko?0:k)
+   if((!look.doko||k>.5)&&!me.task)join(look.doko?0:k)
   }
  }
  return me

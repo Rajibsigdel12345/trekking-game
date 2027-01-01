@@ -16,7 +16,7 @@ export function solids(scene,floor,distance,trees=[]){
  const layer=(low,high,open)=>({low,high,open,tiles:new Map(),masks:new Map()})
  // For a body, lower things are stepped over and higher ones are above the head. The trail itself always
  // stays open. The camera flies higher: it looks over garden walls, not through houses.
- const body=layer(.4,1.75,.44),view=layer(1.5,2.7,0)
+ const body=layer(.4,1.75,.57),view=layer(1.5,2.7,0)
  const V=new T.Vector3(),M=new T.Matrix4(),N=new T.Matrix4(),centre=new T.Vector3()
  const cellKey=(i,j)=>i*65536+j
  // Leaves, cloth, water, glow and the ground itself do not stop anybody.

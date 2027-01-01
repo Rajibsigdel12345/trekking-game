@@ -28,7 +28,7 @@ try{
     return {heights:heights.length,heightsHash:await hash(heights),obstacles:solid.length,obstaclesHash:await hash(solid)}
    }`})
  })
- await page.goto(url,{timeout:90000})
+ await page.goto(url+'/?play',{timeout:90000})
  await page.waitForFunction(()=>!!window.gameplay,null,{timeout:90000})
  const state=await page.evaluate(()=>window.gameplay())
  console.log(state)

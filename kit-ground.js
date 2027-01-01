@@ -117,7 +117,7 @@ export async function loadGround(px){
    diffuseColor.rgb*=mix(vec3(1.7,2.1,1.3),vec3(1.),smoothstep(.04,.14,diffuseColor.g));
    float gr=texture(uRock,vMapUv*52.).g*.55+texture(uRock,vMapUv.yx*173.).g*.45;
    diffuseColor.rgb*=mix(clamp(.35+gr*4.6,.45,1.5),1.,smoothstep(.55,.9,diffuseColor.g)*.75);`)
-  if(px>512)crags(s)
+  crags(s,px<=512)
  }
  groundLook=new T.MeshStandardMaterial({roughness:.95})
  groundLook.onBeforeCompile=s=>{
@@ -130,12 +130,15 @@ export async function loadGround(px){
    varying vec4 vA;varying vec4 vB;varying vec3 vW;varying vec3 vN;varying float vTrail; vec3 gN;`)
    .replace('#include <map_fragment>',`
    float w[8]; w[0]=vA.x;w[1]=vA.y;w[2]=vA.z;w[3]=vA.w;w[4]=vB.x;w[5]=vB.y;w[6]=vB.z;w[7]=vB.w;
-   vec3 cSum=vec3(0.),nSum=vec3(0.); float tot=0.; vec3 an=abs(normalize(vN)); vec2 xz=vW.xz; vec2 side=an.x>an.z?vec2(vW.z,-vW.y):vec2(vW.x,-vW.y);
+   vec3 cSum=vec3(0.),nSum=vec3(0.); float tot=0.; vec3 fa=normalize(cross(dFdx(vW),dFdy(vW)));fa*=dot(fa,vN)<0.?-1.:1.;
+   // The normals are smooth across an edge; close by, the face itself says how steep it is.
+   vec3 an=abs(normalize(normalize(vN)+fa*12.*(1.-smoothstep(25.,60.,length(vW-cameraPosition))))); vec2 xz=vW.xz; vec2 side=an.x>an.z?vec2(vW.z,-vW.y):vec2(vW.x,-vW.y);
    vec2 dx=dFdx(xz),dy=dFdy(xz);
    // Textures that would not show are not read.
    float ragged=vTrail>1.8?.35:textureGrad(gCol,vec3(xz*.21,0.),dx*.21,dy*.21).g+textureGrad(gCol,vec3(xz*.53,4.),dx*.53,dy*.53).g;
    float core=1.-smoothstep(.72,1.3,vTrail+(ragged-.35)*.9);
-   float powder=laidSnow(vW.xz)*smoothstep(.36,.6,an.y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);
+   float powder=laidSnow(vW.xz)*smoothstep(.5,.76,an.y+(layNoise(vW.xz*1.3+vW.y)-.5)*.3);
+   trodden=core;powder*=1.-core*.45*smoothstep(.5,.72,layNoise(xz*3.7)*.6+layNoise(xz*11.)*.4);
    for(int i=0;i<8;i++)w[i]*=(1.-core);
    if(vW.z>-216.&&vW.z<260.)w[6]+=core;else w[5]+=core;
    for(int i=0;i<7;i++)w[i]*=1.-powder*.97;
@@ -143,6 +146,8 @@ export async function loadGround(px){
    vec3 X=vec3(1.,0.,0.),B=vec3(0.,0.,-1.); vec3 Ts=an.x>an.z?vec3(0.,0.,1.):vec3(1.,0.,0.),Bs=vec3(0.,1.,0.);
    vec2 sx=dFdx(side),sy=dFdy(side); float steep=smoothstep(.78,.6,an.y);
    float dist=length(vW-cameraPosition),wide=smoothstep(30.,130.,dist);
+   // Where the path is cut into a slope its steep edge is rock, not gravel.
+   float face=smoothstep(.80,.58,an.y);w[4]+=(w[5]+w[6])*face;w[5]*=1.-face;w[6]*=1.-face;
    for(int i=0;i<8;i++){ if(w[i]<.02) continue; float k=1./gS[i]; bool wall=(i<5)&&steep>.5;
     vec2 p=(wall?side:xz)*k, px_=(wall?sx:dx)*k, py_=(wall?sy:dy)*k;
     vec3 c=textureGrad(gCol,vec3(p,float(i)),px_,py_).rgb; vec3 c2=textureGrad(gCol,vec3(p*.21+.37,float(i)),px_*.21,py_*.21).rgb;

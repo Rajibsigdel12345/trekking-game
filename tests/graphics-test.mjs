@@ -19,7 +19,7 @@ try{
     return {shadow:renderer.shadowMap.enabled,hdr:renderer.extensions.has('EXT_color_buffer_float')}
    }`})
  })
- await page.goto('http://localhost:5173',{waitUntil:'networkidle',timeout:90000})
+ await page.goto('http://localhost:5173/?play',{waitUntil:'networkidle',timeout:90000})
  await page.waitForFunction(()=>window.inspectGraphics!==undefined,null,{timeout:30000})
  for(const [s,scale,file] of [[0,1,'preview.jpg'],[273,1,'valley-preview.jpg'],[273,.65,null],[273,1.25,null]]){
   const state=await page.evaluate(([s,q])=>window.inspectGraphics(s,q),[s,scale])

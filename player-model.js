@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import modelURL from './character_new.glb?url'
+import modelURL from './trekker.glb?url' // the light copy of character_new.glb, see build-trekker.py
 import {rig} from './rig.js'
+import {wetCloth} from './wade.js'
 
 export async function playerModel(scene){
  const {scene:model,animations}=await new GLTFLoader().loadAsync(modelURL)
@@ -70,11 +71,18 @@ export async function playerModel(scene){
  model.scale.setScalar(size)
  model.rotation.y=Math.PI
  // From inside the head only the arms and body should show; the shadow keeps its head.
- const peel={value:0}
- model.traverse(o=>{if(o.isMesh)for(const m of [o.material].flat()){m.onBeforeCompile=s=>{s.uniforms.peel=peel;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float peel;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(length(vViewPosition)<peel)discard;')}}})
+ const peel={value:0},soak={value:new T.Vector3()}
+ model.traverse(o=>{if(o.isMesh)for(const m of [o.material].flat()){m.onBeforeCompile=s=>{s.uniforms.peel=peel;s.uniforms.soak=soak;s.vertexShader='attribute float rise;varying float vRise;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRise=rise;');s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+wetCloth).replace('#include <common>','#include <common>\nuniform float peel;uniform vec3 soak;varying float vRise;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(length(vViewPosition)<peel)discard;')}}})
  root.add(model)
  scene.add(root)
  root.updateMatrixWorld(true)
+ // How high every point sits on the body, so that clothes get wet up to a line.
+ model.traverse(o=>{
+  if(!o.isMesh)return
+  const at=new T.Vector3(),n=o.geometry.attributes.position.count,rise=new Float32Array(n)
+  for(let i=0;i<n;i++)rise[i]=o.getVertexPosition(i,at).applyMatrix4(o.matrixWorld).y-root.position.y
+  o.geometry.setAttribute('rise',new T.BufferAttribute(rise,1))
+ })
  const rotation=(x,y=0,z=0,order='XYZ')=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,order))
  // How a body with these bones walks and stands. Made for the trekker, and for each copy.
  function walker(model){
@@ -136,7 +144,13 @@ export async function playerModel(scene){
     leg(l,(m.height-t.y+m.base)/k-.095,t.reach/k,t.cross/k-lean+l.side*(.104-Math.abs(l.thigh.position.x)*size),t.pitch,m.facing-t.yaw)
    }
   }
-  return {bone,hips,spine,head,neck,rest,limbs,step,walk}
+  // On a stool: the pelvis `high` metres over the ground, the back a little bent.
+  const back=[spine,bone('Spine1'),bone('Spine2')]
+  function seat(high,lean){
+   step();hips.position.y=high/size;hips.quaternion.premultiply(rotation(lean*.3))
+   for(const s of back)s.quaternion.multiply(rotation(lean*.23));neck.rotateX(-lean*.35);head.rotateX(-lean*.3)
+  }
+  return {bone,hips,spine,head,neck,rest,limbs,step,walk,seat}
  }
  // Where the chest and pack are, in the same measures as the root.
  const trunk={object:bone('Spine2'),offset:bone('Spine2').matrixWorld.clone().invert().multiply(root.matrixWorld)}
@@ -229,7 +243,7 @@ export async function playerModel(scene){
   const mix=ease(Math.min(1,k));for(const [j,p] of before)j.quaternion.slerpQuaternions(p,j.quaternion.clone(),mix);hips.position.lerpVectors(stood,hips.position.clone(),mix)
  }
  step()
- return {root,eyes,trunk,peel,walk,step,mount,settle,reach,pose,flask,world,along,walker,body}
+ return {root,eyes,trunk,peel,soak,walk,step,mount,settle,reach,pose,flask,world,along,walker,body}
 }
 // Steel bottle, 1 litre, origin where the hand holds it.
 function waterBottle(){

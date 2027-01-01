@@ -206,11 +206,13 @@ export function treadGround(s){
     // Wind-packed snow: soft drifts, ripples across the wind, and grain close by.
     float near=1.-smoothstep(18.,70.,away);vec2 w=mat2(.83,-.56,.56,.83)*vW.xz;
     vec3 drift=tHill(w*vec2(.42,.17)),ripple=tHill(w*vec2(2.6,.75)+drift.x*2.2);
-    vec2 slope=(drift.yz*vec2(.42,.17)*.42+ripple.yz*vec2(2.6,.75)*.034)*near;
+    vec2 slope=(drift.yz*vec2(.42,.17)*.7+ripple.yz*vec2(2.6,.75)*.05)*near;
+    // Lumps over what lies beneath, and trampled edges on the path.
+    if(away<30.){float k=1.-smoothstep(12.,30.,away);slope+=(tHill(w*1.35+7.).yz*1.35*.075+tHill(w*5.2).yz*5.2*.022*(.25+trodden))*k;}
     if(away<9.){vec3 grain=tHill(vW.xz*46.);slope+=grain.yz*.05*(1.-smoothstep(3.,9.,away));}
     // The print was pressed after the wind had its way.
     gN.xz-=(slope*mat2(.83,-.56,.56,.83))*snowy*(1.-tDeep*.8);
-    diffuseColor.rgb*=mix(1.,.6+.13*drift.x*near+.07*ripple.x*near,snowy);
+    diffuseColor.rgb*=mix(vec3(1.),snowTone(vW.xz)*(1.+(.16*(drift.x-.5)+.1*(ripple.x-.5))*near)/vec3(.84,.88,.93),snowy);
    }
    float level=normalize(vN).y;tWet=wetness*(1.-snowy)*smoothstep(.2,.7,level);
    if(tWet>.01){

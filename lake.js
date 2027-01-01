@@ -1,8 +1,9 @@
-// Still water on the kit trails: lakes, tarns, the dam pond and the pool under the fall.
+// Still water on every trek: lakes, tarns, the dam pond and the pool under the fall.
 // The kit's places and shapes stay; only the surface is new. It mirrors the mountains and the sky,
 // knows how deep it is from the ground beneath, ruffles in the wind, and freezes along cold shores.
 import * as T from 'three'
 import {lying,raining} from './materials.js'
+import {rippling,ringTime} from './stream.js'
 import {sunDirection} from './kit-sky.js'
 
 const LAYER=5
@@ -12,6 +13,7 @@ const kinds={
  deep:{deep:[.003,.039,.092],shallow:[.030,.145,.155],murk:.42,frost:.08},
  flow:{deep:[.008,.052,.052],shallow:[.075,.115,.090],murk:.85,frost:0},
  box:{deep:[.020,.054,.046],shallow:[.080,.110,.080],murk:1.3,frost:0},
+ gem:{deep:[.000,.105,.165],shallow:[.030,.330,.330],murk:.46,frost:0},
  tarn:{deep:[.010,.036,.048],shallow:[.055,.085,.075],murk:.75,frost:.24}
 }
 // How hard the wind works the water, by weather: clear, cloudy, fog, strong wind, rain, heavy rain, snow, blizzard.
@@ -34,7 +36,7 @@ function rippleTile(){
 
 const head=`#include <common>
 varying vec3 lw;uniform sampler2D ripples,bed,mirror;uniform mat4 mirrorVP;uniform vec4 box;
-uniform float uT,seen,gust,rain,frost,laid,murk,grain,pixels,disc;uniform vec3 deep,shallow,sunward;
+uniform vec4 rings[12];uniform float uR;uniform float uT,seen,gust,rain,frost,laid,murk,grain,pixels,disc;uniform vec3 deep,shallow,sunward;
 float hh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.,1.)),f.x),f.y);}
 vec3 wave(vec2 p){vec3 a=texture2D(ripples,p).xyz;return vec3(a.xy*2.-1.,a.z);}
@@ -67,6 +69,11 @@ const paint=(L,x)=>`
  if(rain>.01){rough+=rain*rain*.0012*smoothstep(6.,40.,away);
   if(away<34.)for(int i=0;i<3;i++){float k=float(i);vec2 q=w*(1.7+k*.63)+k*7.3,c=floor(q);float o=hh(c+k*3.1),age=fract(uT*(.8+.3*o)+o*9.);vec2 p=fract(q)-.5-(vec2(hh(c+7.),hh(c+13.))-.5)*.5;float r=length(p),e=r-age*.40;
    lean+=p/max(r,.01)*sin(e*52.)*exp(-e*e*260.)*(1.-age)*.34*rain*step(hh(c+floor(uT*(.8+.3*o)+o*9.)),.35+.5*rain)*smoothstep(34.,10.,away);}}
+ // Rings from feet and paws.
+ if(away<40.)for(int i=0;i<12;i++){
+  float age=uR-rings[i].z;if(age<0.||age>2.6)continue;
+  vec2 off=w-rings[i].xy;float d=length(off),x=d-age*1.05-.08;lean+=off/max(d,.02)*cos(x*26.)*rings[i].w*exp(-age*1.5)*exp(-x*x*18.)*.55;
+ }
  // Ice grows out from the shore, whiter where snow lies on it.
  float sheet=0.,rim=0.;float cold=frost+laid*frost*2.2;
  if(cold>.01){float q=nn(w*.10)*.55+nn(w*.37)*.30+nn(w*1.6)*.15,reach=cold*(q*3.4-.75)-depth;sheet=smoothstep(0.,.035,reach);rim=sheet*smoothstep(.05,.0,reach);}
@@ -106,7 +113,7 @@ const shine=taps=>`
  float cover=1.-(1.-F)*(1.-body),edge=smoothstep(0.,.05+.05*sheet,depth);
  outgoingLight=(totalDiffuse*(1.-F)*body+bright)/max(cover,.02);
  // Ground the water has just left stays dark.
- float damp=smoothstep(-.26,-.02,depth)*.46;
+ float damp=smoothstep(-.3,.04,depth)*mix(.42,.12,rain);
  // Even at flat angles the water keeps some of its own colour, so a lake between snowfields stays a lake.
  float all_=mix(damp,cover,edge);
  outgoingLight=mix(vec3(.012,.011,.009)*(.4+totalDiffuse*3.),outgoingLight,edge*cover/max(all_,.001));
@@ -119,15 +126,16 @@ export function lakes(world,trail,{pathX,pathY},fine){
  const ripples=rippleTile(),time={value:0},gust={value:.6},black=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);black.needsUpdate=true
  const image={value:black},matrix={value:new T.Matrix4()},pixels={value:300},disc={value:3}
  const waters=list.map(L=>{
-  const x=pathX(L.t)+L.d,y=pathY(L.t)-L.drop,mesh=group.children.find(o=>o.isMesh&&Math.abs(o.position.x-x)<1e-6&&Math.abs(o.position.z+L.t)<1e-6&&/^lake/.test(o.material.customProgramCacheKey?.()))
+  // A trek without the kit brings its own surface and says where it lies.
+  const x=L.mesh?.position.x??pathX(L.t)+L.d,y=L.mesh?.position.y??pathY(L.t)-L.drop,z=L.mesh?.position.z??-L.t,mesh=L.mesh??group.children.find(o=>o.isMesh&&Math.abs(o.position.x-x)<1e-6&&Math.abs(o.position.z+L.t)<1e-6&&/^lake/.test(o.material.customProgramCacheKey?.()))
   if(!mesh)return
-  const look=kinds[L.ice?'ice':L.deep?'deep':L.flow?'flow':L.box?'box':'tarn'],reach=L.box?1:1.3,w=L.rd*2*reach,l=L.rt*2*reach
-  const own={bed:{value:black},seen:{value:0},box:{value:new T.Vector4(x-w/2,-L.t-l/2,w,l)},deep:{value:new T.Vector3(...look.deep)},shallow:{value:new T.Vector3(...look.shallow)},murk:{value:look.murk},frost:{value:look.frost},grain:{value:Math.max(1,Math.min(4.5,120/L.rt))}}
+  const look=kinds[L.ice?'ice':L.gem?'gem':L.deep?'deep':L.flow?'flow':L.box?'box':'tarn'],reach=L.box?1:1.3,w=L.rd*2*reach,l=L.rt*2*reach
+  const own={bed:{value:black},seen:{value:0},box:{value:new T.Vector4(x-w/2,z-l/2,w,l)},deep:{value:new T.Vector3(...look.deep)},shallow:{value:new T.Vector3(...look.shallow)},murk:{value:look.murk},frost:{value:look.frost},grain:{value:Math.max(1,Math.min(4.5,120/L.rt))}}
   const places=L.flow?{foot:(pathX(L.foot[0])+L.foot[1]).toFixed(2)+','+(-L.foot[0]).toFixed(2),clear:(pathX(L.t)+L.clear).toFixed(2),mid:pathX(L.t).toFixed(2)}:null
   const material=new T.MeshStandardMaterial({color:'#ffffff',roughness:.1,transparent:true})
   const taps=fine?5:3
   material.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,own,{ripples:{value:ripples},mirror:image,mirrorVP:matrix,uT:time,gust,rain:raining,laid:lying,pixels,disc,sunward:{value:sunDirection}})
+   Object.assign(s.uniforms,own,{ripples:{value:ripples},mirror:image,mirrorVP:matrix,uT:time,uR:ringTime,rings:rippling,gust,rain:raining,laid:lying,pixels,disc,sunward:{value:sunDirection}})
    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 lw;').replace('#include <begin_vertex>','#include <begin_vertex>\nlw=(modelMatrix*vec4(position,1.)).xyz;')
    s.fragmentShader=s.fragmentShader.replace('#include <common>',head).replace('#include <map_fragment>',paint(L,places))
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(pow(2.*rough+.00004,.25),.07,.75);')
@@ -135,12 +143,13 @@ export function lakes(world,trail,{pathX,pathY},fine){
     .replace('#include <opaque_fragment>',shine(taps))
   }
   material.customProgramCacheKey=()=>'water'+(L.flow?'flow':'')+taps
-  world.own.splice(world.own.indexOf(mesh.material),1,material);mesh.material.dispose();mesh.material=material
-  return {L,mesh,y,own,x,z:-L.t,w,l,half:Math.max(w,l)/2}
+  if(world.own)world.own.splice(world.own.indexOf(mesh.material),1,material);mesh.material.dispose();mesh.material=material
+  return {L,mesh,y,own,x,z,w,l,half:Math.max(w,l)/2}
  }).filter(Boolean)
  if(!waters.length)return
  const ground=[];group.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&(o.geometry.attributes.wb||o.material.normalMapType===T.ObjectSpaceNormalMap))ground.push(o)})
 
+ const around=[...group.children]
  // How deep the water is everywhere: the ground drawn once from straight above.
  function sound(renderer){
   // Some old phones cannot draw into fine colours.
@@ -168,7 +177,7 @@ export function lakes(world,trail,{pathX,pathY},fine){
   marked=true
   for(const o of scene.children)if(o.isLight||o.renderOrder===10&&o.material?.side===T.BackSide)o.layers.enable(LAYER)
   for(const o of ground)o.layers.enable(LAYER)
-  if(fine)for(const o of group.children){
+  if(fine)for(const o of around){
    if(ground.includes(o)||waters.some(q=>q.mesh===o))continue
    const parts=o.children.some(c=>c.isGroup)?o.children.flatMap(c=>c.isGroup?c.children:[]):[o]
    for(const part of parts){

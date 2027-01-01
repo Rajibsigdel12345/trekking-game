@@ -1,0 +1,84 @@
+/* The game on a phone: always sideways, sized by the height of the picture (--u: one pixel on a screen 390 high).
+   Left thumb walks, right thumb looks and acts, the middle stays free, subtitles sit low between the hands. */
+html{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+/* A phone held upright gets the page turned by a quarter. */
+html.turned{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px);overflow:hidden}
+html.turned body{position:fixed;left:0;top:0;width:var(--w);height:var(--h);transform-origin:0 0;transform:translateX(var(--h)) rotate(90deg)}
+
+@media(pointer:coarse){html,body{overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}html:not(.turned) body{position:fixed;inset:0}}
+#touch{display:none}
+body.touching #touch{display:block}
+body.touching :is(footer,.logo){display:none}
+
+/* Walking */
+#touch .zone{position:absolute;left:0;bottom:0;width:38%;height:72%;z-index:1;touch-action:none}
+#touch .stick{position:absolute;left:calc(var(--sl) + var(--u)*24);bottom:calc(var(--sb) + var(--u)*20);width:calc(var(--u)*118);height:calc(var(--u)*118);border-radius:50%;background:radial-gradient(circle,#0b16261f 40%,#0b162666);border:1.5px solid #ffffff4d;touch-action:none;z-index:2;opacity:.8}
+#touch .stick.far{border-color:var(--gold);box-shadow:0 0 calc(var(--u)*14) #ffca3666}
+#touch .stick i{position:absolute;left:50%;top:50%;width:calc(var(--u)*50);height:calc(var(--u)*50);margin:calc(var(--u)*-25);border-radius:50%;background:#ffffffb0;box-shadow:0 2px 8px #0007;pointer-events:none}
+
+/* Round the right thumb */
+#touch .keys{position:absolute;right:calc(var(--sr) + var(--u)*16);bottom:calc(var(--sb) + var(--u)*16);width:calc(var(--u)*176);height:calc(var(--u)*176);z-index:2;pointer-events:none}
+#touch button{position:absolute;margin:0;padding:0;display:grid;place-items:center;place-content:center;gap:0;width:calc(var(--u)*50);height:calc(var(--u)*50);border-radius:50%;background:#0b1626a6;color:#fff;border:1px solid #ffffff4d;font:600 calc(var(--u)*9.5)/1 "Segoe UI",system-ui,sans-serif;touch-action:manipulation;pointer-events:auto;text-shadow:0 1px 2px #000}
+#touch button:active{background:#ffffff40}
+#touch svg{width:calc(var(--u)*22);height:calc(var(--u)*22);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#touch button[aria-pressed=true],#touch button[aria-expanded=true]{background:var(--gold);color:#162023;text-shadow:none}
+#touch .keys [data-run]{right:0;bottom:0;width:calc(var(--u)*68);height:calc(var(--u)*68)}
+#touch .keys [data-run] svg{width:calc(var(--u)*30);height:calc(var(--u)*30)}
+#touch .keys [data-key=KeyB]{right:calc(var(--u)*78);bottom:0}
+#touch .keys [data-key=KeyL]{right:calc(var(--u)*64);bottom:calc(var(--u)*58)}
+#touch .keys [data-key=KeyP]{right:calc(var(--u)*4);bottom:calc(var(--u)*80)}
+#touch .keys [data-more]{right:calc(var(--u)*134);bottom:0;width:calc(var(--u)*42);height:calc(var(--u)*42)}
+#touch .keys [data-more] svg{stroke-width:3.4}#touch .keys [data-more] span{display:none}
+#touch .keys [data-key=KeyE]{right:calc(var(--u)*120);bottom:calc(var(--u)*56);width:auto;height:calc(var(--u)*38);border-radius:calc(var(--u)*19);padding:0 calc(var(--u)*13) 0 calc(var(--u)*8);display:flex;align-items:center;gap:calc(var(--u)*5);background:var(--gold);color:#162023;text-shadow:none;font-size:calc(var(--u)*13)}
+#touch .keys [hidden]{display:none}
+#touch .pause{left:calc(var(--sl) + var(--u)*14);top:calc(var(--st) + var(--u)*12);width:calc(var(--u)*38);height:calc(var(--u)*38);z-index:2}
+
+/* Everything else, one tap away */
+#touch .drawer{position:absolute;right:calc(var(--sr) + var(--u)*16);bottom:calc(var(--sb) + var(--u)*76);z-index:4;display:grid;grid-template-columns:repeat(4,calc(var(--u)*62));gap:calc(var(--u)*6);padding:calc(var(--u)*10);border-radius:calc(var(--u)*16);background:#0a1220e8;border:1px solid #ffffff2e;box-shadow:0 8px 30px #0009}
+#touch .drawer button{position:static;width:auto;height:calc(var(--u)*52);border-radius:calc(var(--u)*10);background:#ffffff14;border-color:transparent;gap:calc(var(--u)*4);font-size:calc(var(--u)*10.5)}
+
+/* Top left: where to go and how the walker feels. Top right: map, sky, height. */
+body.touching header{left:calc(var(--sl) + var(--u)*60);right:auto;top:calc(var(--st) + var(--u)*10);padding:0;background:none;font-size:calc(var(--u)*11);max-width:34%}
+body.touching header b{display:none}
+body.touching h2{font-size:calc(var(--u)*13);margin:0 0 calc(var(--u)*2);white-space:nowrap}
+body.touching #objective{white-space:nowrap;opacity:.92}
+body.touching #trail{height:calc(var(--u)*3);margin-top:calc(var(--u)*4);width:calc(var(--u)*150)}
+body.touching aside{left:calc(var(--sl) + var(--u)*14);top:calc(var(--st) + var(--u)*60);bottom:auto;opacity:.88}
+body.touching #stats{padding:calc(var(--u)*4) calc(var(--u)*8);background:#090e1880}
+body.touching #stats div{grid-template-columns:calc(var(--u)*15) 0 calc(var(--u)*46);line-height:calc(var(--u)*14);font-size:0}
+body.touching #stats i{font-size:calc(var(--u)*11)}
+body.touching #stats progress{height:calc(var(--u)*4)}
+body.touching :is(#level,#xp){display:none}
+body.touching section{right:calc(var(--sr) + var(--u)*14);top:calc(var(--st) + var(--u)*12);width:calc(var(--u)*88);border-width:1.5px}
+body.touching section strong{font-size:calc(var(--u)*10)}
+body.touching .alt{right:calc(var(--sr) + var(--u)*110);top:calc(var(--st) + var(--u)*12);bottom:auto;font-size:calc(var(--u)*11);line-height:1.35;padding:calc(var(--u)*6) calc(var(--u)*10);pointer-events:auto;cursor:pointer;background:#090e1899;border:1px solid #ffffff33;border-radius:calc(var(--u)*14)}
+body.touching .alt strong{font-size:calc(var(--u)*12)}
+body.touching #status svg{width:calc(var(--u)*15);height:calc(var(--u)*15);vertical-align:-3px;margin-right:3px}
+body.touching #toast{top:calc(var(--st) + var(--u)*52);max-width:44%;font-size:calc(var(--u)*12);padding:calc(var(--u)*6) calc(var(--u)*12);background:#090e1899}
+
+/* Subtitles: small, low, between the hands. */
+body.touching #talk{left:calc(var(--sl) + var(--u)*158);right:calc(var(--sr) + var(--u)*206);bottom:calc(var(--sb) + var(--u)*10);transform:none;width:auto;max-width:none;margin:auto;padding:calc(var(--u)*3) calc(var(--u)*12) calc(var(--u)*5);background:#090e1880;border-bottom-width:1px;border-radius:calc(var(--u)*9)}
+body.touching #talk b{display:inline;font-size:calc(var(--u)*9);margin-right:6px}body.touching #talk b:after{content:":"}
+body.touching #talk span{display:inline;font-size:calc(var(--u)*12.5);line-height:1.35}
+body.touching #talk i{font-size:calc(var(--u)*10.5);line-height:1.25}
+body.silent #talk{visibility:hidden}
+
+/* The weather choices come up over the middle. */
+body.touching #sky{left:50%;top:calc(var(--st) + var(--u)*8);bottom:auto;transform:translateX(-50%);z-index:5;width:max-content;max-width:94%;gap:calc(var(--u)*6);padding:calc(var(--u)*8)}
+body.touching #sky :is(kbd,small){display:none}
+body.touching #sky button{min-width:calc(var(--u)*62);padding:calc(var(--u)*6) calc(var(--u)*6) calc(var(--u)*5);font-size:calc(var(--u)*10.5)}
+
+/* Menus: two columns of buttons, no page taller than the screen. */
+body.touching article{width:min(calc(var(--u)*640),92%);max-height:calc(var(--h) - var(--u)*20);padding:calc(var(--u)*14) calc(var(--u)*20) calc(var(--u)*16);touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.turned body.touching article{touch-action:pan-x}
+body.touching article h1{font-size:calc(var(--u)*21);margin:calc(var(--u)*4) 0}
+body.touching article p{font-size:calc(var(--u)*12.5);line-height:1.5;margin:calc(var(--u)*5) 0}
+body.touching article small{font-size:calc(var(--u)*10)}
+body.touching article button:not(.trek){font-size:calc(var(--u)*12.5);padding:calc(var(--u)*9) calc(var(--u)*13);margin:calc(var(--u)*5) calc(var(--u)*5) 0 0}
+body.touching article p svg{max-height:calc(var(--h)*.62)}
+body.touching article.grid{display:grid;width:min(calc(var(--u)*760),96%);gap:calc(var(--u)*8);grid-template-columns:repeat(3,1fr)}
+body.touching .grid button.trek{margin:0;padding:calc(var(--u)*7) calc(var(--u)*9);font-size:calc(var(--u)*11.5)}
+body.touching .grid .trek span{font-size:calc(var(--u)*9);line-height:1.25;margin-top:2px}
+body.touching .grid .trek :is(.where,.state){top:calc(var(--u)*6);left:calc(var(--u)*9);font-size:calc(var(--u)*8);margin:0}body.touching .grid .trek .state{left:auto;right:calc(var(--u)*6)}
+body.touching #photo{bottom:calc(var(--sb) + var(--u)*10);padding:calc(var(--u)*6) calc(var(--u)*12)}
+body.shooting #touch{display:none}

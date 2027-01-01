@@ -14,7 +14,7 @@ try{
    window.readHiker=()=>({s:p.s,x:p.x,time:p.time,visible:hero.root.visible})
    window.forestTest=()=>{relocate(1160);render()}`})
  })
- await page.goto('http://localhost:5173',{waitUntil:'networkidle',timeout:90000})
+ await page.goto('http://localhost:5173/?play',{waitUntil:'networkidle',timeout:90000})
  await page.waitForFunction(()=>document.getElementById('height').textContent,null,{timeout:45000})
  const state=()=>page.evaluate(()=>window.readHiker())
  await page.screenshot({path:'test-results/preview.jpg'})

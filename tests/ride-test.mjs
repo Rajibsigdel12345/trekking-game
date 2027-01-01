@@ -24,7 +24,7 @@ try{
    }
    window.frameTest=(s,a,z)=>{relocate(s*8);yaw=a;zoom=z;pitch=.05;$('toast').hidden=true;render()}`})
  })
- await page.goto('http://localhost:5173',{waitUntil:'networkidle',timeout:90000})
+ await page.goto('http://localhost:5173/?play',{waitUntil:'networkidle',timeout:90000})
  await page.waitForFunction(()=>document.getElementById('height').textContent,null,{timeout:45000})
  await page.screenshot({path:'test-results/preview.jpg'})
  for(const [i,name] of ['On foot','Horse','Bicycle','Dirt bike'].entries()){
